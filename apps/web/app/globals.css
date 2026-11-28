@@ -144,8 +144,7 @@ input { font-variant-numeric: tabular-nums; }
 .s-nav a .tip, .s-rail-btn .tip { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); padding: 3px 8px; background: var(--ink); color: var(--bg); font-size: var(--t-12); white-space: nowrap; pointer-events: none; opacity: 0; z-index: 60; }
 .s-nav a:hover .tip, .s-rail-btn:hover .tip, .s-nav a:focus-visible .tip { opacity: 1; }
 .s-rail-foot { margin-top: auto; display: grid; border-top: 1px solid var(--line); }
-.s-avatar { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line-strong); font: 600 var(--t-11) var(--font-mono); text-transform: uppercase; }
-.s-avatar.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.s-avatar { display: grid; place-items: center; font: 600 var(--t-11) var(--font-mono); text-transform: uppercase; }
 
 .s-bar { grid-area: bar; display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-3) 0 var(--s-4); background: var(--surface); border-bottom: 1px solid var(--line); min-width: 0; }
 .s-crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--t-13); white-space: nowrap; overflow: hidden; }
@@ -407,13 +406,15 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 
 /* rounded controls and icon containers */
 .btn, .input, .select, .textarea, .seg, .s-cmd, .ui-box, .pj-num, .pj-src, .pj-name, .notice, .vr-gov, .wb-menu, .empty .glyph { border-radius: var(--r-sm); }
-.btn.sm, .btn.icon.sm, kbd, .badge { border-radius: var(--r-xs); }
-.btn.lg { border-radius: var(--r-md); }
+kbd, .badge { border-radius: var(--r-xs); }
+/* standard buttons lean toward the pill: radius ≈ 35 % of the height */
+.btn { border-radius: 11px; }
+.btn.sm, .btn.icon.sm { border-radius: 9px; }
+.btn.lg { border-radius: 15px; }
 .seg { overflow: hidden; }
 .seg button:first-child { border-radius: calc(var(--r-sm) - 1px) 0 0 calc(var(--r-sm) - 1px); }
 .seg button:last-child { border-radius: 0 calc(var(--r-sm) - 1px) calc(var(--r-sm) - 1px) 0; }
 .s-brand i, .ld-mark i { border-radius: var(--r-md); }
-.s-avatar { border-radius: 50%; }
 .s-nav a, .s-rail-btn { margin: 0 8px; border-radius: var(--r-md); }
 .s-nav a[aria-current="page"] { background: var(--surface-2); box-shadow: var(--hl), inset 0 0 0 1px var(--line); }
 .s-nav a[aria-current="page"]::before { left: -8px; border-radius: 0 2px 2px 0; }
@@ -427,15 +428,21 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 .palette .opt.hi { box-shadow: inset 2px 0 0 var(--signal); }
 
 /* inner highlights and quiet elevation on raised controls */
-.btn:not(.ghost), .seg, .input, .select { box-shadow: var(--hl), var(--elev-1); }
-.btn.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--elev-1); }
+.seg, .input, .select { box-shadow: var(--hl), var(--elev-1); }
+/* modern finish: a faint top sheen, a crisp inner highlight and a soft two-step shadow */
+.btn:not(.ghost):not(.ai-btn) { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 60%); box-shadow: var(--hl), 0 1px 1px rgba(10, 12, 15, 0.05), 0 2px 6px -2px rgba(10, 12, 15, 0.10); }
+.btn:not(.ghost):not(.ai-btn):hover:not(:disabled) { box-shadow: var(--hl), 0 1px 2px rgba(10, 12, 15, 0.07), 0 6px 14px -6px rgba(10, 12, 15, 0.20); }
+.btn.primary { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 60%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 1px rgba(10, 12, 15, 0.10), 0 3px 8px -3px rgba(10, 12, 15, 0.30); }
+.btn.primary:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(10, 12, 15, 0.12), 0 8px 16px -6px rgba(10, 12, 15, 0.36); }
+[data-theme="obsidian"] .btn:not(.ghost):not(.ai-btn):not(.primary) { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 60%); }
+[data-theme="obsidian"] .btn.primary { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 60%); }
 .s-bar, .s-status { box-shadow: var(--hl); }
 
 /* state transitions */
 .btn, .input, .select, .textarea, .seg button, .s-nav a, .s-rail-btn, .s-cmd, .tabs button, .palette .opt, .ui-box, .ui-row, .pj-item, .sd-opt, .vr-gov, .notice, .badge, .ubar > i {
   transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), opacity var(--dur) var(--ease), width 200ms var(--ease);
 }
-.btn:active:not(:disabled) { transform: translateY(0.5px); }
+.btn:active:not(:disabled):not(.ai-btn) { transform: translateY(0.5px); }
 
 /* keyboard focus rings (pointer focus stays quiet) */
 :focus-visible { outline: none; box-shadow: var(--ring); }
@@ -458,25 +465,76 @@ kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; b
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--ink-4); }
 
-/* ============================== StruCal Assistant: traveling edge light ==============================
-   A thin conic highlight orbits the icon container's border on hover, keyboard focus and while active.
-   The light sits behind a 1.5px inset mask, never covers text, and ignores the pointer. */
+/* ============================== StruCal Assistant button: glass pill with prism light ==============================
+   Applies ONLY to .ai-btn (the "Assistant" button). Resting: off-white glass, 1.5px metallic silver rim, soft lift,
+   no colour. Hover / press / keyboard focus: chromatic prism light (red, yellow, cyan, blue, slate) ignites and
+   orbits the whole pill perimeter, with a soft iridescent glow beneath; it fades back out when the interaction ends.
+   Layers: ::before = silver rim, ::after = prism rim (both 1.5px rings via mask), .ai-glow = blurred halo. */
 @property --ai-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.ai-btn { gap: 7px; padding-left: 4px; }
-.ai-ico { position: relative; isolation: isolate; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; color: var(--ink); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong), var(--hl); transition: box-shadow 200ms var(--ease), color 200ms var(--ease); }
-.ai-ico svg { position: relative; z-index: 1; }
-.ai-ico::before, .ai-ico::after { content: ""; position: absolute; border-radius: inherit; pointer-events: none; }
-.ai-ico::before { inset: 0; z-index: -1; padding: 1.5px; background: conic-gradient(from var(--ai-a), transparent 0deg, transparent 220deg, color-mix(in srgb, var(--signal) 25%, transparent) 270deg, var(--signal) 340deg, transparent 360deg);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: 0; transition: opacity 200ms var(--ease); animation: ai-orbit 2.6s linear infinite; animation-play-state: paused; }
-.ai-ico::after { inset: -4px; z-index: -2; border-radius: 10px; background: radial-gradient(closest-side, color-mix(in srgb, var(--signal) 22%, transparent), transparent); opacity: 0; transition: opacity 200ms var(--ease); }
-.ai-btn:hover .ai-ico::before, .ai-btn:focus-visible .ai-ico::before, .ai-ico[data-active]::before, .ai-btn[data-active] .ai-ico::before { opacity: 1; animation-play-state: running; }
-.ai-btn:hover .ai-ico::after, .ai-btn:focus-visible .ai-ico::after, .ai-btn[data-active] .ai-ico::after, .ai-ico[data-busy]::after { opacity: 1; }
-.ai-btn:hover .ai-ico, .ai-btn[data-active] .ai-ico, .ai-ico[data-active] { color: var(--signal); box-shadow: inset 0 0 0 1px transparent, var(--hl); }
-.ai-ico[data-busy]::before { animation-duration: 1.1s; }
+.btn.ai-btn {
+  --ai-surface: rgba(248, 249, 250, 0.86);
+  --ai-ink: #1c2026;
+  --ai-silver: linear-gradient(160deg, #ffffff 0%, #c9ced6 22%, #8d949e 48%, #e4e7eb 70%, #a3a9b2 100%);
+  position: relative; isolation: isolate; height: 30px; gap: 7px; padding: 0 14px 0 11px; border: 0; border-radius: 9999px;
+  color: var(--ai-ink); font-weight: 500; letter-spacing: 0.005em;
+  --ai-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 52%), radial-gradient(120% 140% at 50% -20%, rgba(255, 255, 255, 0.7), transparent 60%), linear-gradient(var(--ai-surface), var(--ai-surface));
+  background: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(140, 148, 160, 0.18), 0 1px 2px rgba(16, 20, 26, 0.08), 0 6px 16px -6px rgba(16, 20, 26, 0.22);
+  transition: box-shadow 300ms var(--ease), transform 160ms var(--ease), color 200ms var(--ease);
+}
+.btn.ai-btn::before, .btn.ai-btn::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+/* glass surface and silver rim in one layer: fill on the padding box, metallic gradient on the 1.5px border */
+.btn.ai-btn::before { z-index: -1; border: 1.5px solid transparent; background: var(--ai-fill) padding-box, var(--ai-silver) border-box;
+  -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 1px rgba(140, 148, 160, 0.16); }
+[data-theme="obsidian"] .btn.ai-btn::before { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10); }
+/* prism rim: 1.5px ring cut out with a mask, above the surface */
+.btn.ai-btn::after { z-index: 0; padding: 1.5px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  background: var(--ai-prism); opacity: 0; transition: opacity 420ms var(--ease); animation: ai-orbit 2.8s linear infinite; animation-play-state: paused; }
+.ai-glow { position: absolute; inset: 2px 10px -3px; z-index: -2; border-radius: inherit; pointer-events: none; background: var(--ai-prism); filter: blur(12px); opacity: 0; transform: translateY(3px) scale(0.96);
+  transition: opacity 420ms var(--ease), transform 420ms var(--ease); animation: ai-orbit 2.8s linear infinite; animation-play-state: paused; }
+.btn.ai-btn:is(:hover, :active, :focus-visible):not(:disabled)::after { opacity: 1; animation-play-state: running; }
+.btn.ai-btn:is(:hover, :active, :focus-visible):not(:disabled) .ai-glow { opacity: 0.7; transform: translateY(5px) scale(1); animation-play-state: running; }
+.btn.ai-btn:hover:not(:disabled) { border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(140, 148, 160, 0.18), 0 2px 4px rgba(16, 20, 26, 0.08), 0 10px 22px -8px rgba(16, 20, 26, 0.26); }
+.btn.ai-btn:active:not(:disabled) { transform: scale(0.98); }
+.btn.ai-btn:focus-visible { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 6px 16px -6px rgba(16, 20, 26, 0.22); }
+.btn.ai-btn[aria-pressed="true"] { background: none; color: var(--ai-ink); border-color: transparent; }
+.btn.ai-btn > .ai-ico, .btn.ai-btn > span:not(.ai-glow) { position: relative; z-index: 1; }
+/* obsidian theme: the same glass pill in smoked glass, so it does not glare against the dark bar */
+[data-theme="obsidian"] .btn.ai-btn {
+  --ai-surface: rgba(38, 42, 49, 0.72); --ai-ink: #eef0f3;
+  --ai-silver: linear-gradient(160deg, #9aa1ab 0%, #4c535d 30%, #c3c8cf 55%, #3e444d 78%, #8a919b 100%);
+  --ai-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 55%), linear-gradient(var(--ai-surface), var(--ai-surface));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 18px -6px rgba(0, 0, 0, 0.6);
+}
+/* the spark icon inside the button and in the assistant panel header: a plain glyph, no box */
+.ai-ico { display: inline-grid; place-items: center; width: 16px; height: 16px; color: currentColor; }
 .drawer-h .ai-ico { margin-right: 2px; }
+.btn.ai-btn::after, .ai-glow {
+  --ai-prism: conic-gradient(from var(--ai-a),
+      transparent 0deg, rgba(255, 59, 48, 0.95) 18deg, rgba(255, 204, 0, 0.95) 36deg, rgba(0, 214, 230, 0.95) 54deg, rgba(10, 110, 255, 0.95) 72deg, #2f3a48 88deg, transparent 112deg,
+      transparent 180deg, rgba(255, 59, 48, 0.9) 198deg, rgba(255, 204, 0, 0.9) 216deg, rgba(0, 214, 230, 0.9) 234deg, rgba(10, 110, 255, 0.9) 252deg, #2f3a48 268deg, transparent 292deg);
+}
 @keyframes ai-orbit { to { --ai-a: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .ai-ico::before { animation: none !important; background: conic-gradient(from 300deg, transparent 0 60%, var(--signal) 85%, transparent); } }
-.ai-btn[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); border-color: var(--line); }
+@media (prefers-reduced-motion: reduce) { .btn.ai-btn::after, .ai-glow { animation: none !important; transition: none !important; } }
+
+/* ============================== Account avatar: glass circle, no box ============================== */
+.s-rail-btn.acct, .s-rail-btn.acct:hover { background: none; box-shadow: none; }
+.s-avatar {
+  width: 30px; height: 30px; border: 0; border-radius: 50%; color: var(--ink-2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 55%), color-mix(in srgb, var(--surface) 70%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line-strong) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(10, 12, 15, 0.08), 0 4px 10px -4px rgba(10, 12, 15, 0.18);
+  transition: box-shadow var(--dur) var(--ease), transform 160ms var(--ease), color var(--dur) var(--ease);
+}
+.s-avatar.on { color: var(--bg); background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 55%), var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 2px rgba(10, 12, 15, 0.12), 0 4px 10px -4px rgba(10, 12, 15, 0.3); }
+.s-rail-btn.acct:hover .s-avatar { transform: translateY(-1px); box-shadow: inset 0 0 0 1px var(--ink-3), inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 4px rgba(10, 12, 15, 0.1), 0 8px 16px -6px rgba(10, 12, 15, 0.24); }
+.s-rail-btn.acct:hover .s-avatar.on { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 4px rgba(10, 12, 15, 0.14), 0 8px 16px -6px rgba(10, 12, 15, 0.34); }
+.s-rail-btn.acct:focus-visible { box-shadow: none; }
+.s-rail-btn.acct:focus-visible .s-avatar { box-shadow: var(--ring); }
+[data-theme="obsidian"] .s-avatar { background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 55%), rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px var(--line-strong), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 10px -4px rgba(0, 0, 0, 0.6); }
+[data-theme="obsidian"] .s-avatar.on { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 55%), var(--ink); }
+
 /* text fields draw their own focus treatment */
 .ui-box input:focus-visible, .palette input:focus-visible, .pj-name:focus-visible { box-shadow: none; }
 .pj-num:focus-visible, .pj-src:focus-visible { box-shadow: inset 0 0 0 1px var(--signal), 0 0 0 3px color-mix(in srgb, var(--signal) 22%, transparent); }

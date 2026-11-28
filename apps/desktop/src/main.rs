@@ -161,7 +161,7 @@ fn tbtn(ui: &mut egui::Ui, t: &str, on: bool) -> egui::Response {
         egui::Button::new(RichText::new(t).font(medium(12.5)).color(if on { on_ink() } else { tx() }))
             .fill(if on { tx() } else { surf() })
             .stroke(Stroke::new(1.0_f32, if on { tx() } else { p().line_strong }))
-            .corner_radius(CornerRadius::same(6))
+            .corner_radius(CornerRadius::same(10))
             .min_size(egui::vec2(0.0, 28.0)),
     )
 }
@@ -171,7 +171,7 @@ fn primary(ui: &mut egui::Ui, t: &str) -> egui::Response {
         egui::Button::new(RichText::new(t).font(strong(12.5)).color(on_ink()))
             .fill(tx())
             .stroke(Stroke::new(1.0_f32, tx()))
-            .corner_radius(CornerRadius::same(6))
+            .corner_radius(CornerRadius::same(10))
             .min_size(egui::vec2(0.0, 28.0)),
     )
 }
@@ -181,7 +181,7 @@ fn chip(ui: &mut egui::Ui, t: &str, on: bool) -> egui::Response {
         egui::Button::new(RichText::new(t).font(medium(12.0)).color(if on { tx() } else { mute() }))
             .fill(if on { head() } else { surf() })
             .stroke(Stroke::new(1.0_f32, if on { p().line_strong } else { line() }))
-            .corner_radius(CornerRadius::same(6))
+            .corner_radius(CornerRadius::same(10))
             .min_size(egui::vec2(0.0, 28.0)),
     )
 }
@@ -618,7 +618,7 @@ impl App {
                     ui.add_space(8.0);
                     let (r, resp) = ui.allocate_exact_size(egui::vec2(56.0, 40.0), Sense::click());
                     let signed = self.session == SessionUi::SignedIn;
-                    let av = egui::Rect::from_center_size(r.center(), egui::vec2(26.0, 26.0));
+                    let av = egui::Rect::from_center_size(r.center(), egui::vec2(30.0, 30.0));
                     let initials: String = if signed {
                         let n = if self.cl.name().is_empty() { self.cl.email() } else { self.cl.name() };
                         n.split(|c: char| c.is_whitespace() || c == '.' || c == '@')
@@ -630,20 +630,53 @@ impl App {
                     } else {
                         "—".into()
                     };
-                    ui.painter().rect_filled(av, 13.0, if signed { tx() } else { head() });
-                    ui.painter().rect_stroke(
-                        av,
-                        0.0,
-                        Stroke::new(1.0_f32, if signed { tx() } else { p().line_strong }),
-                        StrokeKind::Inside,
+                    // glass circle, no surrounding box: soft lift, translucent fill, upper specular sheen, hairline rim
+                    let dark = theme::current() == Theme::Obsidian;
+                    let lift = if resp.hovered() { 1.0 } else { 0.0 };
+                    let cc = av.center() - egui::vec2(0.0, lift);
+                    let rad = 15.0;
+                    for (i, (ex, al)) in [(1.0_f32, 22u8), (3.0, 12), (5.0, 6)].into_iter().enumerate() {
+                        ui.painter().circle_filled(
+                            cc + egui::vec2(0.0, 1.5 + i as f32 + lift),
+                            rad + ex,
+                            Color32::from_black_alpha(if dark { al * 3 } else { al }),
+                        );
+                    }
+                    let base = if signed {
+                        tx()
+                    } else if dark {
+                        Color32::from_white_alpha(10)
+                    } else {
+                        Color32::from_rgba_unmultiplied(255, 255, 255, 210)
+                    };
+                    ui.painter().circle_filled(cc, rad, base);
+                    let sheen = egui::Rect::from_center_size(cc - egui::vec2(0.0, rad * 0.42), egui::vec2(rad * 1.5, rad * 0.9));
+                    ui.painter().rect_filled(
+                        sheen,
+                        rad * 0.45,
+                        Color32::from_white_alpha(if signed {
+                            34
+                        } else if dark {
+                            14
+                        } else {
+                            150
+                        }),
                     );
-                    ui.painter().text(
-                        av.center(),
-                        egui::Align2::CENTER_CENTER,
-                        initials,
-                        mono_strong(10.5),
-                        if signed { on_ink() } else { mute() },
+                    ui.painter().circle_stroke(
+                        cc,
+                        rad - 0.5,
+                        Stroke::new(
+                            1.0_f32,
+                            if signed {
+                                tx()
+                            } else if resp.hovered() {
+                                p().ink3
+                            } else {
+                                p().line_strong
+                            },
+                        ),
                     );
+                    ui.painter().text(cc, egui::Align2::CENTER_CENTER, initials, mono_strong(10.5), if signed { on_ink() } else { mute() });
                     if resp.on_hover_text(self.session_text().0).clicked() {
                         self.page = Page::Account;
                         self.prefs_dirty = true;
@@ -799,83 +832,132 @@ impl App {
         (export, reset)
     }
 
-    /// StruCal Assistant button: rounded icon container whose edge carries a traveling light on hover and while the
-    /// assistant is open. The light is painted under the icon and does not intercept the pointer.
+    /// StruCal Assistant button (the only control with this treatment): a glass pill with a 1.5px metallic silver rim
+    /// and a soft lift. Only on hover, press or keyboard focus, prism light (red, yellow, cyan, blue, slate) ignites
+    /// and orbits the whole pill perimeter with a soft iridescent glow beneath, then fades back to the resting state.
     fn assistant_button(&mut self, ui: &mut egui::Ui) -> egui::Response {
-        let (r, resp) = ui.allocate_exact_size(egui::vec2(112.0, 28.0), Sense::click());
-        let active = self.asst.open;
-        let lit = active || resp.hovered() || resp.has_focus();
+        use std::f32::consts::{FRAC_PI_2, PI};
+        let (r, resp) = ui.allocate_exact_size(egui::vec2(118.0, 30.0), Sense::click());
+        let dark = theme::current() == Theme::Obsidian;
+        let lit = resp.hovered() || resp.is_pointer_button_down_on() || resp.has_focus();
+        let k = ui.ctx().animate_bool_with_time(resp.id.with("prism"), lit, 0.42);
         let pt = ui.painter();
-        pt.rect_filled(r, 6.0, if resp.hovered() { head() } else { surf() });
-        pt.rect_stroke(r, 6.0, Stroke::new(1.0_f32, if lit { p().line_strong } else { line() }), StrokeKind::Inside);
-        let ico = egui::Rect::from_min_size(r.left_top() + egui::vec2(4.0, 3.0), egui::vec2(22.0, 22.0));
+        let rad = r.height() / 2.0;
+        let press = if resp.is_pointer_button_down_on() { 0.98 } else { 1.0 };
+        let r = egui::Rect::from_center_size(r.center(), r.size() * press);
+
+        // soft diffused drop shadow
+        for (i, a) in [(1.0_f32, 26u8), (3.0, 16), (6.0, 8)].into_iter().enumerate() {
+            let sh = r.translate(egui::vec2(0.0, 1.5 + i as f32 * 1.5)).expand(a.0);
+            pt.rect_filled(sh, rad + a.0, Color32::from_black_alpha(if dark { a.1 * 3 } else { a.1 }));
+        }
+
+        // perimeter parameterisation of the pill (straight top, right cap, straight bottom, left cap)
+        let e = r.shrink(0.75);
+        let rr = e.height() / 2.0;
+        let w = e.width() - 2.0 * rr;
+        let per = 2.0 * w + 2.0 * PI * rr;
+        let at = |d: f32| -> egui::Pos2 {
+            let mut d = d.rem_euclid(per);
+            if d <= w {
+                return egui::pos2(e.left() + rr + d, e.top());
+            }
+            d -= w;
+            if d <= PI * rr {
+                let a = -FRAC_PI_2 + d / rr;
+                return egui::pos2(e.right() - rr + rr * a.cos(), e.center().y + rr * a.sin());
+            }
+            d -= PI * rr;
+            if d <= w {
+                return egui::pos2(e.right() - rr - d, e.bottom());
+            }
+            d -= w;
+            let a = FRAC_PI_2 + d / rr;
+            egui::pos2(e.left() + rr + rr * a.cos(), e.center().y + rr * a.sin())
+        };
+        let prism = [
+            Color32::from_rgb(255, 59, 48),
+            Color32::from_rgb(255, 204, 0),
+            Color32::from_rgb(0, 214, 230),
+            Color32::from_rgb(10, 110, 255),
+            Color32::from_rgb(47, 58, 72),
+        ];
+        let lerp = |a: Color32, b: Color32, f: f32| {
+            let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * f).round() as u8;
+            Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
+        };
+        let spectrum = |f: f32| {
+            let x = f.clamp(0.0, 0.9999) * (prism.len() - 1) as f32;
+            let i = x.floor() as usize;
+            lerp(prism[i], prism[i + 1], x - i as f32)
+        };
         let t = ui.input(|i| i.time) as f32;
-        if lit {
-            // soft halo
-            for (k, a) in [(5.0_f32, 18u8), (3.0, 30), (1.5, 46)] {
-                pt.rect_filled(ico.expand(k), 7.0 + k, blue().gamma_multiply(a as f32 / 255.0));
+        let head_d = t * per / 2.8;
+        let tail = per * 0.3;
+
+        // iridescent glow beneath (blurred: stacked translucent discs following the two light heads)
+        if k > 0.0 {
+            for comet in 0..2 {
+                let d0 = head_d + comet as f32 * per / 2.0;
+                for j in 0..10 {
+                    let f = j as f32 / 10.0;
+                    let p0 = at(d0 - tail * f) + egui::vec2(0.0, 5.0);
+                    let c = spectrum(f);
+                    for (rad2, al) in [(14.0_f32, 0.05_f32), (9.0, 0.07)] {
+                        pt.circle_filled(p0, rad2, c.gamma_multiply(al * k));
+                    }
+                }
             }
         }
-        pt.rect_filled(ico, 7.0, head());
-        pt.rect_stroke(ico, 7.0, Stroke::new(1.0_f32, if lit { blue().gamma_multiply(0.35) } else { p().line_strong }), StrokeKind::Inside);
-        if lit {
-            // traveling light: a gradient tail running clockwise around the rounded container edge
-            let rr = 7.0_f32;
-            let e = ico.shrink(0.75);
-            let (w, h) = (e.width() - 2.0 * rr, e.height() - 2.0 * rr);
-            let per = 2.0 * (w + h) + 2.0 * std::f32::consts::PI * rr;
-            let at = |d: f32| -> egui::Pos2 {
-                let mut d = d.rem_euclid(per);
-                let arc = std::f32::consts::FRAC_PI_2 * rr;
-                let segs: [(f32, u8); 8] = [(w, 0), (arc, 1), (h, 2), (arc, 3), (w, 4), (arc, 5), (h, 6), (arc, 7)];
-                for (len, k) in segs {
-                    if d <= len {
-                        let f = if len > 0.0 { d / len } else { 0.0 };
-                        let c = |x: f32, y: f32| egui::pos2(x, y);
-                        let ang = |a0: f32| a0 + f * std::f32::consts::FRAC_PI_2;
-                        return match k {
-                            0 => c(e.left() + rr + f * w, e.top()),
-                            1 => {
-                                let a = ang(-std::f32::consts::FRAC_PI_2);
-                                c(e.right() - rr + rr * a.cos(), e.top() + rr + rr * a.sin())
-                            }
-                            2 => c(e.right(), e.top() + rr + f * h),
-                            3 => {
-                                let a = ang(0.0);
-                                c(e.right() - rr + rr * a.cos(), e.bottom() - rr + rr * a.sin())
-                            }
-                            4 => c(e.right() - rr - f * w, e.bottom()),
-                            5 => {
-                                let a = ang(std::f32::consts::FRAC_PI_2);
-                                c(e.left() + rr + rr * a.cos(), e.bottom() - rr + rr * a.sin())
-                            }
-                            6 => c(e.left(), e.bottom() - rr - f * h),
-                            _ => {
-                                let a = ang(std::f32::consts::PI);
-                                c(e.left() + rr + rr * a.cos(), e.top() + rr + rr * a.sin())
-                            }
-                        };
-                    }
-                    d -= len;
+
+        // glass surface: off-white (smoked glass in the obsidian theme) with a soft upper specular band
+        let fill = if dark { Color32::from_rgba_unmultiplied(38, 42, 49, 235) } else { Color32::from_rgb(248, 249, 250) };
+        pt.rect_filled(r, rad, fill);
+        let band = egui::Rect::from_min_max(r.left_top() + egui::vec2(2.0, 1.5), egui::pos2(r.right() - 2.0, r.center().y));
+        pt.rect_filled(
+            band,
+            CornerRadius { nw: (rad - 2.0) as u8, ne: (rad - 2.0) as u8, sw: 4, se: 4 },
+            Color32::from_white_alpha(if dark { 10 } else { 120 }),
+        );
+        pt.line_segment(
+            [egui::pos2(r.left() + rad, r.top() + 1.6), egui::pos2(r.right() - rad, r.top() + 1.6)],
+            Stroke::new(1.0_f32, Color32::from_white_alpha(if dark { 26 } else { 235 })),
+        );
+
+        // metallic silver rim: brighter along the top, deeper along the bottom
+        let (hi, lo) = if dark {
+            (Color32::from_rgb(170, 176, 185), Color32::from_rgb(70, 76, 85))
+        } else {
+            (Color32::from_rgb(214, 218, 224), Color32::from_rgb(141, 148, 158))
+        };
+        let n = 96;
+        for i in 0..n {
+            let (d0, d1) = (per * i as f32 / n as f32, per * (i + 1) as f32 / n as f32);
+            let (p0, p1) = (at(d0), at(d1));
+            let f = ((p0.y - e.top()) / e.height()).clamp(0.0, 1.0);
+            pt.line_segment([p0, p1], Stroke::new(1.5_f32, lerp(hi, lo, f)));
+        }
+
+        // prism light: two comets travelling clockwise around every edge and cap
+        if k > 0.0 {
+            let m = 40;
+            for comet in 0..2 {
+                let d0 = head_d + comet as f32 * per / 2.0;
+                for j in 0..m {
+                    let f0 = j as f32 / m as f32;
+                    let f1 = (j + 1) as f32 / m as f32;
+                    let fade = (1.0 - f0).powf(0.6);
+                    pt.line_segment([at(d0 - tail * f0), at(d0 - tail * f1)], Stroke::new(1.7_f32, spectrum(f0).gamma_multiply(fade * k)));
                 }
-                e.left_top()
-            };
-            let speed = if active { per / 1.6 } else { per / 2.6 };
-            let head_d = t * speed;
-            let tail = per * 0.42;
-            let n = 28;
-            for k in 0..n {
-                let d0 = head_d - tail * (k as f32 / n as f32);
-                let d1 = head_d - tail * ((k + 1) as f32 / n as f32);
-                let fade = 1.0 - k as f32 / n as f32;
-                let col = if k < 3 { egui::Color32::from_rgb(127, 224, 196) } else { blue() };
-                pt.line_segment([at(d0), at(d1)], Stroke::new(1.6_f32, col.gamma_multiply(fade * fade)));
             }
+        }
+        if lit || k > 0.0 {
             ui.ctx().request_repaint();
         }
-        // spark glyph
-        let c = ico.center();
-        let gcol = if lit { blue() } else { tx() };
+
+        // spark glyph and label
+        let ink = if dark { Color32::from_rgb(238, 240, 243) } else { Color32::from_rgb(28, 32, 38) };
+        let c = egui::pos2(r.left() + 18.0, r.center().y);
         for (a, l0, l1) in [
             (0.0_f32, 1.5_f32, 6.0_f32),
             (90.0, 1.5, 6.0),
@@ -887,9 +969,9 @@ impl App {
             (315.0, 2.5, 4.6),
         ] {
             let (sn, cs) = a.to_radians().sin_cos();
-            pt.line_segment([c + egui::vec2(cs * l0, sn * l0), c + egui::vec2(cs * l1, sn * l1)], Stroke::new(1.3_f32, gcol));
+            pt.line_segment([c + egui::vec2(cs * l0, sn * l0), c + egui::vec2(cs * l1, sn * l1)], Stroke::new(1.3_f32, ink));
         }
-        pt.text(egui::pos2(ico.right() + 8.0, r.center().y), egui::Align2::LEFT_CENTER, "Assistant", medium(12.5), tx());
+        pt.text(egui::pos2(c.x + 12.0, r.center().y), egui::Align2::LEFT_CENTER, "Assistant", medium(12.5), ink);
         resp
     }
 

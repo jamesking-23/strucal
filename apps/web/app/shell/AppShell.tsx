@@ -58,7 +58,7 @@ export default function AppShell({ section, crumbs, actions, status, commands = 
           <button type="button" className="s-rail-btn theme" onClick={toggleTheme} aria-label={theme === "obsidian" ? "Use drafting theme" : "Use obsidian theme"}>
             {theme === "obsidian" ? <IconSun /> : <IconMoon />}<span className="tip">{theme === "obsidian" ? "Drafting theme" : "Obsidian theme"}</span>
           </button>
-          <Link href="/account" className="s-rail-btn" aria-label={auth.status === "signed-in" ? `Account: ${displayName(auth.session)}` : "Sign in"}>
+          <Link href="/account" className="s-rail-btn acct" aria-label={auth.status === "signed-in" ? `Account: ${displayName(auth.session)}` : "Sign in"}>
             <span className={`s-avatar${auth.status === "signed-in" ? " on" : ""}`}>{auth.status === "signed-in" ? initials(auth.session) : "—"}</span>
             <span className="tip">{auth.status === "signed-in" ? displayName(auth.session) : auth.status === "loading" ? "Checking session…" : "Sign in"}</span>
           </Link>

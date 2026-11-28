@@ -294,7 +294,8 @@ pub fn apply(ctx: &egui::Context, t: Theme) {
     v.menu_corner_radius = CornerRadius::same(8);
     v.override_text_color = None;
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
-        w.corner_radius = CornerRadius::same(6);
+        // buttons lean toward the pill (radius ≈ 35 % of a 28 px control)
+        w.corner_radius = CornerRadius::same(8);
         w.expansion = 0.0;
     }
     v.widgets.noninteractive.bg_fill = c.surface;
