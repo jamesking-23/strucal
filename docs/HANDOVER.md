@@ -4,7 +4,7 @@
 
 | Component | Where | How it is updated |
 |---|---|---|
-| Web app (static) | GitHub Pages, from `.github/workflows/web.yml` on push to `main` | Automatic |
+| Web app (static) | GitHub Pages, deployed as a Pages artifact by `.github/workflows/web.yml` on push to `main` (Settings → Pages → Source must be "GitHub Actions") | Automatic |
 | Desktop app | GitHub Releases, from `.github/workflows/desktop.yml` | Tag or workflow run; the app updates itself from Settings |
 | Database, auth and functions | Supabase project `bunshysrzoozplnvxhui` (Frankfurt) | Migrations in `supabase/migrations`; functions in `supabase/functions` |
 | Online model | Google Gemini, called from the `assistant` Edge Function | Secret `GEMINI_API_KEY` |
@@ -69,6 +69,7 @@ Run the Desktop release workflow. It tests the engine, builds the release and th
 | Sign-up: "Too many sign-ups" | More than 5 per IP per hour | Wait an hour. Entries in `signup_attempts` expire |
 | "Two-factor authentication required" on check or approve | Organisation requires MFA | The user enrols TOTP on the Account page and verifies a code |
 | CI: "Committed WASM matches the engine" fails | Engine changed without a rebuilt bundle | Run the WASM rebuild commands and commit `apps/web/public/wasm` |
+| Pages deploy fails with "Get Pages site failed" or "not enabled" | Pages source still set to a branch | Settings → Pages → Source: GitHub Actions, then re-run the workflow |
 | Desktop cannot reach the cloud | Firewall or offline | Calculations still work offline. Cloud features resume when connected |
 
 ## 6. Known limitations

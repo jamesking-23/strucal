@@ -4,14 +4,22 @@ on:
     branches: [main]
     paths: ["apps/web/**", ".github/workflows/web.yml"]
   workflow_dispatch:
+# Deployed as a Pages artifact (no git push): build output never enters git history, so the ~35 MB offline model
+# is not committed on every deploy and secret scanning cannot block a deploy on bundled library identifiers.
+# Repository setting required once: Settings → Pages → Build and deployment → Source: GitHub Actions.
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     defaults:
       run:
         working-directory: apps/web
@@ -30,10 +38,10 @@ jobs:
         run: npm run build
       - name: Disable Jekyll (keeps the _next folder)
         run: touch out/.nojekyll
-      - name: Publish to the gh-pages branch
-        uses: peaceiris/actions-gh-pages@v4
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: apps/web/out
-          publish_branch: gh-pages
-          force_orphan: true
+          path: apps/web/out
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
