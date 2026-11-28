@@ -128,6 +128,8 @@ struct App {
     dims: bool,
     ledger: LedgerTab,
     palette: bool,
+    /// The palette was visible last frame (a newly opened window needs one extra frame to lay out).
+    palette_shown: bool,
     pq: String,
     session: SessionUi,
     srx: Option<Receiver<cloud::Restore>>,
@@ -403,6 +405,7 @@ impl App {
             dims: prefs["dims"].as_bool().unwrap_or(true),
             ledger: LedgerTab::Ledger,
             palette: false,
+            palette_shown: false,
             pq: String::new(),
             session,
             srx,
@@ -1040,11 +1043,19 @@ impl App {
             self.pq.clear();
         }
         if !self.palette {
+            self.palette_shown = false;
             return;
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.palette = false;
+            self.palette_shown = false;
             return;
+        }
+        // egui lays a new window out invisibly on its first frame; redraw at once so it appears with the scrim
+        // instead of waiting for the next pointer movement.
+        if !self.palette_shown {
+            self.palette_shown = true;
+            ctx.request_repaint();
         }
         enum Cmd {
             Module(usize),
@@ -1105,7 +1116,8 @@ impl App {
             .title_bar(false)
             .resizable(false)
             .collapsible(false)
-            .order(egui::Order::Foreground)
+            // above the scrim (Foreground): the palette stays bright and receives every click and keystroke
+            .order(egui::Order::Tooltip)
             .min_width(560.0)
             .max_width(560.0)
             .default_width(560.0)
