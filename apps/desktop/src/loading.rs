@@ -456,6 +456,141 @@ fn punch(l: &L, v: &dyn Fn(&str) -> f64) {
     );
 }
 
+const TW_CONT: [[bool; 4]; 9] = [
+    [false, false, false, false],
+    [true, true, true, true],
+    [false, true, true, true],
+    [true, true, false, true],
+    [false, true, false, true],
+    [false, false, true, true],
+    [true, true, false, false],
+    [false, false, false, true],
+    [false, true, false, false],
+];
+const TW_NAME: [&str; 9] = [
+    "Simply supported on four sides",
+    "Interior panel",
+    "One short edge discontinuous",
+    "One long edge discontinuous",
+    "Two adjacent edges discontinuous",
+    "Two short edges discontinuous",
+    "Two long edges discontinuous",
+    "Three edges discontinuous (one long continuous)",
+    "Three edges discontinuous (one short continuous)",
+];
+fn twoway(l: &L, v: &dyn Fn(&str) -> f64) {
+    let lx = v("lx").max(1.0);
+    let ly = v("ly").max(lx);
+    let c = (v("case").round().max(0.0) as usize).min(8);
+    let w = 300.0_f32;
+    let h = (w * (lx / ly) as f32).clamp(90.0, 200.0);
+    let (x0, y0) = (130.0_f32, 60.0_f32);
+    l.rect(x0, y0, w, h, pal().m_concrete, false);
+    let ct = TW_CONT[c];
+    let edges = [((x0, y0), (x0, y0 + h)), ((x0 + w, y0), (x0 + w, y0 + h)), ((x0, y0), (x0 + w, y0)), ((x0, y0 + h), (x0 + w, y0 + h))];
+    for (i, (a, b)) in edges.into_iter().enumerate() {
+        l.line(a, b, Stroke::new(if ct[i] { 4.0_f32 } else { 1.2_f32 }, tx()));
+    }
+    l.txt(
+        x0 + w / 2.0,
+        y0 + h / 2.0,
+        &format!("g k = {} + self-weight · q k = {} kN/m²", f(v("gk")), f(v("qk"))),
+        Align2::CENTER_CENTER,
+        true,
+    );
+    l.dim(x0, x0 + w, y0 + h + 22.0, &format!("l y = {} mm", f(ly)));
+    l.vdim(x0 - 24.0, y0, y0 + h, &format!("l x = {}", f(lx)));
+    l.note(40.0, H - 30.0, &format!("{} · heavy edge = continuous, thin edge = discontinuous", TW_NAME[c]));
+    l.note(40.0, H - 12.0, "Uniform load on the whole panel · BS 8110-1 Table 3.14 / Eq 15 coefficients · 1 m strips");
+}
+fn prestressed(l: &L, v: &dyn Fn(&str) -> f64) {
+    let (x1, x2, y, d) = (70.0_f32, 490.0_f32, 150.0_f32, 30.0_f32);
+    let sag = ((v("e") / v("h").max(1.0)) as f32 * d).clamp(4.0, d / 2.0 - 2.0);
+    l.rect(x1, y, x2 - x1, d, pal().m_concrete, true);
+    let pts: Vec<Pos2> = (0..=32)
+        .map(|i| {
+            let t = i as f32 / 32.0;
+            Pos2::new(x1 + (x2 - x1) * t, y + d / 2.0 + 4.0 * sag * t * (1.0 - t))
+        })
+        .collect();
+    l.s.add(Shape::line(pts, Stroke::new(1.4_f32, blue())));
+    l.harrow(x1 - 2.0, y + d / 2.0, 36.0, false);
+    l.harrow(x2 + 2.0, y + d / 2.0, 36.0, true);
+    l.udl(x1, x2, y, &format!("g k = {} + self-weight · q k = {} kN/m", f(v("gk")), f(v("qk"))));
+    l.pin(x1, y + d);
+    l.roller(x2, y + d);
+    l.dim(x1, x2, y + d + 46.0, &format!("L = {} mm", f(v("span"))));
+    l.txt((x1 + x2) / 2.0 + 8.0, y + d / 2.0 + sag + 14.0, &format!("e = {} mm at mid-span", f(v("e"))), Align2::LEFT_CENTER, false);
+    l.note(
+        40.0,
+        H - 12.0,
+        &format!("Parabolic tendon, A p = {} mm², σ pm0 = {} MPa · {}% long-term losses", f(v("ap")), f(v("sigma_pm0")), f(v("loss_lt"))),
+    );
+}
+fn torsion(l: &L, v: &dyn Fn(&str) -> f64) {
+    let (bw, hh) = (v("b").max(1.0), v("h").max(1.0));
+    let sc = (110.0 / bw).min(150.0 / hh) as f32;
+    let (w, h) = (bw as f32 * sc, hh as f32 * sc);
+    let (x0, y0) = (230.0_f32, 140.0 - h / 2.0);
+    let inset = ((v("cover") + v("link_dia") / 2.0) as f32 * sc).max(6.0);
+    l.rect(x0, y0, w, h, pal().m_concrete, true);
+    let (a, b, c, d) =
+        ((x0 + inset, y0 + inset), (x0 + w - inset, y0 + inset), (x0 + w - inset, y0 + h - inset), (x0 + inset, y0 + h - inset));
+    for (p, q) in [(a, b), (b, c), (c, d), (d, a)] {
+        l.dashed(p, q, blue());
+    }
+    l.moment(x0 + w / 2.0, y0 + h / 2.0, w.min(h) / 2.0 + 12.0, true, &format!("T Ed = {} kNm", f(v("t_ed"))), x0 + w + 30.0, y0 + 10.0);
+    l.arrow(x0 + w / 2.0, y0 - 30.0, 34.0, false);
+    l.txt(x0 + w / 2.0 + 10.0, y0 - 50.0, &format!("V Ed = {} kN", f(v("v_ed"))), Align2::LEFT_CENTER, true);
+    l.dim(x0, x0 + w, y0 + h + 22.0, &format!("b = {}", f(bw)));
+    l.vdim(x0 - 40.0, y0, y0 + h, &format!("h = {}", f(hh)));
+    l.note(40.0, H - 30.0, "Thin-walled closed section, EN 1992-1-1 6.3.2");
+    l.note(40.0, H - 12.0, &format!("Closed links at {} mm · dashed line = link centre line", f(v("link_spacing"))));
+}
+fn base_plate(l: &L, v: &dyn Fn(&str) -> f64) {
+    let (y, cx, cw) = (150.0_f32, 280.0_f32, 50.0_f32);
+    let pw = ((v("hp") / v("h").max(1.0)) as f32 * cw).clamp(cw + 30.0, 240.0);
+    l.rect(cx - cw / 2.0, y - 100.0, cw, 100.0, pal().m_steel, true);
+    l.rect(cx - pw / 2.0, y, pw, 8.0, pal().m_concrete, true);
+    l.rect(120.0, y + 8.0, 320.0, 70.0, pal().m_concrete, true);
+    l.arrow(cx, y - 104.0, 40.0, false);
+    l.txt(cx + 12.0, y - 128.0, &format!("N Ed = {} kN (compression)", f(v("n_ed"))), Align2::LEFT_CENTER, true);
+    for i in 0..7 {
+        l.arrow(cx - pw / 2.0 + 8.0 + (pw - 16.0) * i as f32 / 6.0, y + 10.0, 22.0, true);
+    }
+    l.dim(cx - pw / 2.0, cx + pw / 2.0, y + 96.0, &format!("h p = {} · t p = {} mm", f(v("hp")), f(v("tp"))));
+    l.note(
+        40.0,
+        H - 12.0,
+        &format!("Uniform bearing f jd over the effective T-stub area (EN 1993-1-8 6.2.5) · foundation {} × {} mm", f(v("hc")), f(v("bc"))),
+    );
+}
+fn pad_eccentric(l: &L, v: &dyn Fn(&str) -> f64) {
+    let (y, x1, x2, depth) = (140.0_f32, 140.0_f32, 420.0_f32, 36.0_f32);
+    let n = v("ng") + v("nq");
+    let m = v("mg") + v("mq") + v("hq") * v("d") / 1000.0;
+    let e = if n > 0.0 { m / n } else { 0.0 };
+    let r = (6.0 * e / (v("bx").max(1.0) / 1000.0)).clamp(-1.0, 1.0) as f32;
+    let pmax = 46.0_f32;
+    let lo = pmax * ((1.0 - r.abs()) / (1.0 + r.abs())).max(0.0);
+    let (p_right, p_left) = if r >= 0.0 { (pmax, lo) } else { (lo, pmax) };
+    l.rect(262.0, y - 80.0, 36.0, 80.0, pal().m_concrete, true);
+    l.arrow(280.0, y - 84.0, 40.0, false);
+    l.txt(292.0, y - 112.0, &format!("N G,k = {} · N Q,k = {} kN", f(v("ng")), f(v("nq"))), Align2::LEFT_CENTER, true);
+    l.moment(226.0, y - 46.0, 18.0, true, &format!("M G,k = {} · M Q,k = {} kNm", f(v("mg")), f(v("mq"))), 40.0, y - 78.0);
+    l.harrow(x1 - 4.0, y + depth / 2.0, 40.0, false);
+    l.txt(40.0, y + depth / 2.0 + 18.0, &format!("H Q,k = {} kN", f(v("hq"))), Align2::LEFT_CENTER, true);
+    l.rect(x1, y, x2 - x1, depth, pal().m_concrete, true);
+    let top = y + depth + 4.0;
+    let poly = vec![Pos2::new(x1, top), Pos2::new(x2, top), Pos2::new(x2, top + p_right), Pos2::new(x1, top + p_left)];
+    l.s.add(Shape::convex_polygon(poly, pal().fail_bg, Stroke::new(1.0_f32, l.load())));
+    l.ground(60.0, x1 - 10.0, y);
+    l.ground(x2 + 10.0, 500.0, y);
+    l.dim(x1, x2, y + depth + 64.0, &format!("B = {} mm (moment direction) · L = {} mm", f(v("bx")), f(v("by"))));
+    l.note(40.0, H - 30.0, "Linear bearing pressure: trapezoid, or triangle when e > B/6");
+    l.note(40.0, H - 12.0, &format!("Allowable q = {} kPa · sliding resistance on φ′ = {}°", f(v("q_allow")), f(v("phi"))));
+}
+
 /// Records the loading diagram for module `id`; `v` reads an input value by key. Returns the drawing extent.
 pub fn draw(sink: &Sink, id: &str, v: &dyn Fn(&str) -> f64) -> Option<(f32, f32)> {
     let l = L { s: sink };
@@ -472,6 +607,11 @@ pub fn draw(sink: &Sink, id: &str, v: &dyn Fn(&str) -> f64) -> Option<(f32, f32)
         "steeltension" | "timbertension" => tension(&l, v, id),
         "masonry" => masonry_wall(&l, v),
         "punching" => punch(&l, v),
+        "twoway" => twoway(&l, v),
+        "prestressed" => prestressed(&l, v),
+        "torsion" => torsion(&l, v),
+        "baseplate" => base_plate(&l, v),
+        "padecc" => pad_eccentric(&l, v),
         _ => return None,
     }
     Some((W, H))

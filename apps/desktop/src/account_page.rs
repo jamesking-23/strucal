@@ -53,6 +53,18 @@ enum Act {
     MfaEnroll,
     MfaVerify,
     Reload,
+    AddProjMember,
+    SetProjRole(String, String),
+    RemoveProj(String),
+    SetTier(String, String),
+    DevSearch,
+    Invalidate,
+}
+
+const PROJECT_ROLES: [(&str, &str); 5] =
+    [("admin", "Admin"), ("approver", "Approver"), ("checker", "Checker"), ("designer", "Designer"), ("viewer", "Viewer")];
+fn project_role_label(r: &str) -> &'static str {
+    PROJECT_ROLES.iter().find(|x| x.0 == r).map(|x| x.1).unwrap_or("—")
 }
 
 /// Network work runs on a worker thread with a copy of the page state and client; both are swapped back on completion.
@@ -86,6 +98,18 @@ pub struct Acct {
     loaded_for: String,
     step_code: String,
     close_ok: bool,
+    /// Account tier: "developer" or "user".
+    tier: String,
+    /// Members of the selected project (explicit project roles and organisation members).
+    pmembers: Vec<Value>,
+    p_email: String,
+    p_role: usize,
+    /// Workspace for a new project: 0 = personal workspace, i + 1 = organisation i.
+    proj_ws: usize,
+    dev_users: Vec<Value>,
+    dev_q: String,
+    fact_id: String,
+    cache_txt: String,
     /// Destructive action waiting for confirmation: (question, action).
     confirm: Option<(String, Act)>,
 }
@@ -102,7 +126,7 @@ fn s(v: &Value, k: &str) -> String {
 
 impl Acct {
     pub fn new() -> Self {
-        Acct { add_role: 3, ..Default::default() }
+        Acct { add_role: 3, p_role: 3, tier: "user".into(), ..Default::default() }
     }
     fn role(&self) -> String {
         self.orgs.get(self.org).map(|o| o.2.clone()).unwrap_or_default()
@@ -113,6 +137,7 @@ impl Acct {
     fn who(&self, id: &str) -> String {
         self.members
             .iter()
+            .chain(self.pmembers.iter())
             .find(|m| s(m, "user_id") == id)
             .map(|m| {
                 let n = s(m, "display_name");
@@ -164,10 +189,7 @@ impl Acct {
     }
     fn load_org(&mut self, cl: &mut Client) {
         self.members.clear();
-        self.projects.clear();
         self.audit.clear();
-        self.revs.clear();
-        self.reviews.clear();
         let Some((org, _, _, _)) = self.orgs.get(self.org).cloned() else { return };
         if let Ok(ms) = cl.get(&format!("memberships?select=user_id,role&org_id=eq.{org}")) {
             let list = ms.as_array().cloned().unwrap_or_default();
@@ -182,19 +204,53 @@ impl Acct {
                 })
                 .collect();
         }
-        if let Ok(p) = cl.get(&format!("projects?select=id,name,description&org_id=eq.{org}&order=created_at.desc")) {
-            self.projects = p.as_array().cloned().unwrap_or_default();
-        }
-        if self.proj >= self.projects.len() {
-            self.proj = 0;
-        }
         if matches!(self.role().as_str(), "owner" | "administrator" | "auditor") {
             if let Ok(a) = cl.get(&format!("audit_events?select=id,actor,action,detail,created_at&org_id=eq.{org}&order=id.desc&limit=40"))
             {
                 self.audit = a.as_array().cloned().unwrap_or_default();
             }
         }
+    }
+    /// Account tier, every project the user can see (with the effective project role) and the selected project's members.
+    fn load_account(&mut self, cl: &mut Client) {
+        if let Ok(v) = cl.rpc("my_account", &json!({})) {
+            let row = v.as_array().and_then(|a| a.first()).cloned().unwrap_or(v);
+            self.tier = s(&row, "account_tier");
+        }
+        if let Ok(p) = cl.rpc("my_projects", &json!({})) {
+            self.projects = p.as_array().cloned().unwrap_or_default();
+        }
+        if self.proj >= self.projects.len() {
+            self.proj = 0;
+        }
+        self.load_project(cl);
+        if self.tier == "developer" {
+            self.load_dev(cl);
+        }
+    }
+    fn load_project(&mut self, cl: &mut Client) {
+        self.pmembers.clear();
+        if let Some(p) = self.projects.get(self.proj) {
+            if let Ok(m) = cl.rpc("project_member_list", &json!({"p_project": s(p, "id")})) {
+                self.pmembers = m.as_array().cloned().unwrap_or_default();
+            }
+        }
         self.load_revs(cl);
+    }
+    fn load_dev(&mut self, cl: &mut Client) {
+        if let Ok(u) = cl.rpc("dev_list_users", &json!({"p_query": self.dev_q.trim()})) {
+            self.dev_users = u.as_array().cloned().unwrap_or_default();
+        }
+        if let Ok(c) = cl.rpc("dev_cache_stats", &json!({})) {
+            let row = c.as_array().and_then(|a| a.first()).cloned().unwrap_or(c);
+            self.cache_txt = format!(
+                "{} cached answers, {} cache hits. Capped at 10,000 entries (least recently used removed).",
+                row["entries"], row["hits"]
+            );
+        }
+    }
+    fn project_role(&self) -> String {
+        self.projects.get(self.proj).map(|p| s(p, "role")).unwrap_or_default()
     }
     fn load_revs(&mut self, cl: &mut Client) {
         self.revs.clear();
@@ -338,7 +394,9 @@ impl Acct {
                                 if go {
                                     acts.push(if self.signup { Act::SignUp } else { Act::SignIn });
                                 }
-                                ui.label(RichText::new("Preview backend: single sign-on (SAML) is not enabled; data is held in a development database with no uptime guarantee.").size(11.0).color(p().ink4));
+                                if self.signup {
+                                    ui.label(RichText::new("Your account is ready immediately; no confirmation email is sent.").size(11.0).color(p().ink4));
+                                }
                             });
                             let rect = r.response.rect;
                             ui.painter().rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 3.0)), 0.0, tx());
@@ -347,7 +405,7 @@ impl Acct {
                     return;
                 }
                 card(ui, |ui| { egui::Frame::new().inner_margin(egui::Margin::same(12)).show(ui, |ui| {
-                    ui.horizontal(|ui| { ui.label(RichText::new(&cl.name()).strong().size(15.0)); ui.label(RichText::new(&cl.email()).color(mute())); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if ui.button("Sign out").clicked() { acts.push(Act::SignOut); } if ui.button("Refresh").clicked() { acts.push(Act::Reload); } }); });
+                    ui.horizontal(|ui| { ui.label(RichText::new(&cl.name()).strong().size(15.0)); ui.label(RichText::new(&cl.email()).color(mute())); ui.label(RichText::new(if self.tier == "developer" { "Developer account" } else { "User account" }).size(11.0).color(mute())); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if ui.button("Sign out").clicked() { acts.push(Act::SignOut); } if ui.button("Refresh").clicked() { acts.push(Act::Reload); } }); });
                     ui.separator(); ui.label(RichText::new("Two-factor authentication (authenticator app)").strong());
                     if self.mfa_secret.is_empty() { if ui.button("Set up authenticator app").clicked() { acts.push(Act::MfaEnroll); } }
                     else { ui.label(RichText::new(format!("Add this secret to your authenticator app: {}", self.mfa_secret)).font(FontId::monospace(12.0))); ui.horizontal(|ui| { ui.add(egui::TextEdit::singleline(&mut self.mfa_code).hint_text("6-digit code").desired_width(110.0)); if ui.button("Verify and enable").clicked() { acts.push(Act::MfaVerify); } }); }
@@ -358,6 +416,76 @@ impl Acct {
                         ui.label(RichText::new("Verify two-factor authentication").strong());
                         ui.label(RichText::new("Enter the code from your authenticator app to check or approve revisions in this session.").size(11.5).color(mute()));
                         ui.horizontal(|ui| { let r = ui.add(egui::TextEdit::singleline(&mut self.step_code).hint_text("6-digit code").desired_width(110.0)); if ui.button("Verify").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) { acts.push(Act::StepUp); } });
+                    }); });
+                }
+                ui.add_space(6.0);
+                card(ui, |ui| { egui::Frame::new().inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Projects").strong());
+                        let cur = self.projects.get(self.proj).map(|p| s(p, "name")).unwrap_or("none".into());
+                        egui::ComboBox::from_id_salt("acproj").selected_text(cur).show_ui(ui, |ui| { for i in 0..self.projects.len() { let n = s(&self.projects[i], "name"); if ui.selectable_value(&mut self.proj, i, n).changed() { acts.push(Act::LoadRevs); } } });
+                        if let Some(p) = self.projects.get(self.proj) { if ui.add(egui::Button::new(RichText::new("Open in Project page").color(on_ink())).fill(tx())).clicked() { open = Some((s(p, "id"), s(p, "name"))); } }
+                    });
+                    ui.horizontal(|ui| {
+                        ui.add(egui::TextEdit::singleline(&mut self.new_proj).hint_text("New project name").desired_width(220.0));
+                        let ws = if self.proj_ws == 0 { "Personal workspace".to_string() } else { self.orgs.get(self.proj_ws - 1).map(|o| o.1.clone()).unwrap_or_default() };
+                        egui::ComboBox::from_id_salt("acprojws").selected_text(ws).show_ui(ui, |ui| { ui.selectable_value(&mut self.proj_ws, 0, "Personal workspace"); for i in 0..self.orgs.len() { let n = self.orgs[i].1.clone(); ui.selectable_value(&mut self.proj_ws, i + 1, n); } });
+                        if ui.button("Create project").clicked() { acts.push(Act::CreateProj); }
+                    });
+                    if !self.project_role().is_empty() { ui.label(RichText::new(format!("Your role in this project: {}", project_role_label(&self.project_role()))).size(11.5).color(mute())); }
+                    if !self.revs.is_empty() || !self.projects.is_empty() {
+                        ui.separator(); ui.label(RichText::new("Revisions and approval").strong());
+                        ui.label(RichText::new("A Designer (or Admin) submits, a different person with the Checker role reviews, and a third person with the Approver role signs off. Approved revisions are permanently locked.").size(11.5).color(mute()));
+                    }
+                    let role = self.project_role(); let me = cl.user_id().clone();
+                    for r in self.revs.clone() {
+                        let rid = s(&r, "id"); let st = s(&r, "status"); let mine = s(&r, "created_by") == me;
+                        egui::Frame::new().stroke(Stroke::new(1.0_f32, line())).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(s(&r, "name")).strong());
+                                let c = match st.as_str() { "approved" => green(), "rejected" => red(), "checked" => blue(), _ => amber() };
+                                ui.label(RichText::new(status_label(&st)).strong().color(c));
+                                ui.label(RichText::new(format!("hash {}", &s(&r, "content_hash")[..10.min(s(&r, "content_hash").len())])).font(FontId::monospace(11.0)).color(mute()));
+                                ui.label(RichText::new(format!("by {} · {}", self.who(&s(&r, "created_by")), s(&r, "created_at"))).size(11.5).color(mute()));
+                                if (st == "draft" || st == "changes_requested") && matches!(role.as_str(), "admin" | "designer") && ui.button("Submit for checking").clicked() { acts.push(Act::Submit(rid.clone())); }
+                            });
+                            for x in self.reviews.iter().filter(|x| s(x, "revision_id") == rid) { ui.label(RichText::new(format!("{} · {} · {}{}", self.who(&s(x, "reviewer")), s(x, "kind").replace('_', " "), s(x, "created_at"), if s(x, "comment").is_empty() { String::new() } else { format!(" - {}", s(x, "comment")) })).size(11.5)); }
+                            if !mine && (((role == "checker" || role == "admin") && (st == "submitted" || st == "checked")) || (role == "approver" && st == "checked")) {
+                                ui.horizontal(|ui| {
+                                    ui.add(egui::TextEdit::singleline(&mut self.comment).hint_text("Comment (required to reject or request changes)").desired_width(300.0));
+                                    if role == "checker" || role == "admin" { for (o, l) in [("comment", "Comment"), ("recommend_approval", "Recommend approval"), ("request_changes", "Request changes"), ("reject", "Reject")] { if ui.button(l).clicked() { acts.push(Act::Check(rid.clone(), o)); } } }
+                                    if role == "approver" { if ui.add(egui::Button::new(RichText::new("Approve").color(on_ink())).fill(tx())).clicked() { self.confirm = Some((format!("Approve and permanently lock {}?", s(&r, "name")), Act::Approve(rid.clone(), true))); } if ui.button("Reject").clicked() { acts.push(Act::Approve(rid.clone(), false)); } }
+                                });
+                            }
+                        });
+                        ui.add_space(4.0);
+                    }
+                }); });
+                if let Some(pr) = self.projects.get(self.proj).cloned() {
+                    ui.add_space(6.0);
+                    card(ui, |ui| { egui::Frame::new().inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+                        ui.label(RichText::new(format!("Project roles - {}", s(&pr, "name"))).strong());
+                        let admin = self.project_role() == "admin"; let me = cl.user_id().clone();
+                        egui::Grid::new("acpmem").num_columns(5).spacing([14.0, 6.0]).show(ui, |ui| {
+                            for m in self.pmembers.clone() {
+                                let uid = s(&m, "user_id"); let role = s(&m, "role"); let explicit = s(&m, "source") == "project";
+                                ui.label(s(&m, "display_name")); ui.label(RichText::new(s(&m, "email")).color(mute()));
+                                if explicit {
+                                    let mut sel = role.clone();
+                                    ui.add_enabled_ui(admin, |ui| { egui::ComboBox::from_id_salt(format!("pr{uid}")).selected_text(project_role_label(&sel)).show_ui(ui, |ui| { for (v, l) in PROJECT_ROLES { ui.selectable_value(&mut sel, v.to_string(), l); } }); });
+                                    if sel != role { acts.push(Act::SetProjRole(uid.clone(), sel)); }
+                                } else { ui.label(project_role_label(&role)); }
+                                ui.label(RichText::new(if explicit { "project" } else { "via organisation" }).size(11.0).color(mute()));
+                                if explicit && (admin || uid == me) && ui.button(if uid == me { "Leave" } else { "Remove" }).clicked() { self.confirm = Some((if uid == me { "Leave this project?".to_string() } else { format!("Remove {} from this project?", s(&m, "email")) }, Act::RemoveProj(uid.clone()))); } else { ui.label(""); }
+                                ui.end_row();
+                            }
+                        });
+                        if admin { ui.horizontal(|ui| {
+                            ui.add(egui::TextEdit::singleline(&mut self.p_email).hint_text("Email of a registered user").desired_width(240.0));
+                            egui::ComboBox::from_id_salt("acpaddrole").selected_text(PROJECT_ROLES[self.p_role].1).show_ui(ui, |ui| { for (i, (_, l)) in PROJECT_ROLES.iter().enumerate() { ui.selectable_value(&mut self.p_role, i, *l); } });
+                            if ui.button("Add to project").clicked() { acts.push(Act::AddProjMember); }
+                        }); }
                     }); });
                 }
                 ui.add_space(6.0);
@@ -400,50 +528,33 @@ impl Acct {
                     ui.add_enabled_ui(self.is_admin(), |ui| { if ui.checkbox(&mut req, "Require two-factor authentication to check or approve revisions").changed() { acts.push(Act::SetMfaRule(req)); } });
                     if matches!(self.role().as_str(), "owner" | "administrator" | "auditor") && ui.button("Export all organisation data to Downloads (.json)").clicked() { acts.push(Act::Export); }
                 }); });
-                ui.add_space(6.0);
-                card(ui, |ui| { egui::Frame::new().inner_margin(egui::Margin::same(12)).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("Projects").strong());
-                        let cur = self.projects.get(self.proj).map(|p| s(p, "name")).unwrap_or("none".into());
-                        egui::ComboBox::from_id_salt("acproj").selected_text(cur).show_ui(ui, |ui| { for i in 0..self.projects.len() { let n = s(&self.projects[i], "name"); if ui.selectable_value(&mut self.proj, i, n).changed() { acts.push(Act::LoadRevs); } } });
-                        if let Some(p) = self.projects.get(self.proj) { if ui.add(egui::Button::new(RichText::new("Open in Project page").color(on_ink())).fill(tx())).clicked() { open = Some((s(p, "id"), s(p, "name"))); } }
-                        ui.add(egui::TextEdit::singleline(&mut self.new_proj).hint_text("New project name").desired_width(200.0));
-                        if ui.button("Create").clicked() { acts.push(Act::CreateProj); }
-                    });
-                    if !self.revs.is_empty() || !self.projects.is_empty() {
-                        ui.separator(); ui.label(RichText::new("Revisions and approval").strong());
-                        ui.label(RichText::new("The designer submits, a different person with the Checker role reviews, and a third person with the Approver role signs off. Approved revisions are permanently locked.").size(11.5).color(mute()));
-                    }
-                    let role = self.role(); let me = cl.user_id().clone();
-                    for r in self.revs.clone() {
-                        let rid = s(&r, "id"); let st = s(&r, "status"); let mine = s(&r, "created_by") == me;
-                        egui::Frame::new().stroke(Stroke::new(1.0_f32, line())).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                ui.label(RichText::new(s(&r, "name")).strong());
-                                let c = match st.as_str() { "approved" => green(), "rejected" => red(), "checked" => blue(), _ => amber() };
-                                ui.label(RichText::new(status_label(&st)).strong().color(c));
-                                ui.label(RichText::new(format!("hash {}", &s(&r, "content_hash")[..10.min(s(&r, "content_hash").len())])).font(FontId::monospace(11.0)).color(mute()));
-                                ui.label(RichText::new(format!("by {} · {}", self.who(&s(&r, "created_by")), s(&r, "created_at"))).size(11.5).color(mute()));
-                                if (st == "draft" || st == "changes_requested") && matches!(role.as_str(), "owner" | "administrator" | "project_manager" | "designer" | "student") && ui.button("Submit for checking").clicked() { acts.push(Act::Submit(rid.clone())); }
-                            });
-                            for x in self.reviews.iter().filter(|x| s(x, "revision_id") == rid) { ui.label(RichText::new(format!("{} · {} · {}{}", self.who(&s(x, "reviewer")), s(x, "kind").replace('_', " "), s(x, "created_at"), if s(x, "comment").is_empty() { String::new() } else { format!(" - {}", s(x, "comment")) })).size(11.5)); }
-                            if !mine && ((role == "checker" && (st == "submitted" || st == "checked")) || (role == "approver" && st == "checked")) {
-                                ui.horizontal(|ui| {
-                                    ui.add(egui::TextEdit::singleline(&mut self.comment).hint_text("Comment (required to reject or request changes)").desired_width(300.0));
-                                    if role == "checker" { for (o, l) in [("comment", "Comment"), ("recommend_approval", "Recommend approval"), ("request_changes", "Request changes"), ("reject", "Reject")] { if ui.button(l).clicked() { acts.push(Act::Check(rid.clone(), o)); } } }
-                                    if role == "approver" { if ui.add(egui::Button::new(RichText::new("Approve").color(on_ink())).fill(tx())).clicked() { self.confirm = Some((format!("Approve and permanently lock {}?", s(&r, "name")), Act::Approve(rid.clone(), true))); } if ui.button("Reject").clicked() { acts.push(Act::Approve(rid.clone(), false)); } }
-                                });
-                            }
-                        });
-                        ui.add_space(4.0);
-                    }
-                }); });
                 if !self.audit.is_empty() || matches!(self.role().as_str(), "owner" | "administrator" | "auditor") {
                     ui.add_space(6.0);
                     card(ui, |ui| { egui::Frame::new().inner_margin(egui::Margin::same(12)).show(ui, |ui| {
                         ui.horizontal(|ui| { ui.label(RichText::new("Audit trail").strong()); if ui.button("Verify integrity").clicked() { acts.push(Act::Verify); } if !self.chain.is_empty() { ui.label(RichText::new(&self.chain).strong().color(if self.chain.starts_with("Chain intact") { green() } else { red() })); } });
                         egui::Grid::new("acaud").num_columns(4).spacing([12.0, 3.0]).show(ui, |ui| { for a in &self.audit { ui.label(RichText::new(s(a, "created_at")).size(11.0).color(mute())); ui.label(self.who(&s(a, "actor"))); ui.label(RichText::new(s(a, "action")).strong()); ui.label(RichText::new(a["detail"].to_string()).font(FontId::monospace(10.5)).color(mute())); ui.end_row(); } });
+                    }); });
+                }
+                if self.tier == "developer" {
+                    ui.add_space(6.0);
+                    card(ui, |ui| { egui::Frame::new().inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+                        ui.label(RichText::new("Developer console").strong());
+                        ui.horizontal(|ui| { ui.add(egui::TextEdit::singleline(&mut self.dev_q).hint_text("Search users by email or name").desired_width(260.0)); if ui.button("Search").clicked() { acts.push(Act::DevSearch); } });
+                        let me = cl.user_id().clone();
+                        egui::Grid::new("acdev").num_columns(5).spacing([14.0, 6.0]).show(ui, |ui| {
+                            for u in self.dev_users.clone() {
+                                let uid = s(&u, "id"); let t = s(&u, "account_tier");
+                                ui.label(format!("{}{}", s(&u, "display_name"), if uid == me { " (you)" } else { "" })); ui.label(RichText::new(s(&u, "email")).color(mute()));
+                                ui.label(if t == "developer" { "Developer" } else { "User" }); ui.label(RichText::new(format!("{} projects", u["projects"])).size(11.0).color(mute()));
+                                if t == "developer" { if ui.button("Make user").clicked() { self.confirm = Some((format!("Change {} to a User account?", s(&u, "email")), Act::SetTier(uid.clone(), "user".into()))); } }
+                                else if ui.button("Make developer").clicked() { self.confirm = Some((format!("Give {} full Developer access to the platform?", s(&u, "email")), Act::SetTier(uid.clone(), "developer".into()))); }
+                                ui.end_row();
+                            }
+                        });
+                        ui.separator();
+                        ui.label(RichText::new("Assistant answer cache").strong());
+                        ui.label(RichText::new(&self.cache_txt).size(11.5).color(mute()));
+                        ui.horizontal(|ui| { ui.add(egui::TextEdit::singleline(&mut self.fact_id).hint_text("Fact id, e.g. formula:EC2-PUNCH-VRDC").desired_width(260.0)); if ui.button("Invalidate answers using this fact").clicked() { acts.push(Act::Invalidate); } });
                     }); });
                 }
                 ui.add_space(8.0);
@@ -453,8 +564,6 @@ impl Acct {
                     ui.checkbox(&mut self.close_ok, "I understand this cannot be undone");
                     if ui.add_enabled(self.close_ok, egui::Button::new("Close account")).clicked() { acts.push(Act::CloseAccount); }
                 }); });
-                ui.add_space(8.0);
-                ui.label(RichText::new("Preview backend. Single sign-on (SAML) is not enabled. Data is held in a development database on a free plan.").size(11.5).color(amber()));
             });
         });
         if !acts.is_empty() && !busy {
@@ -512,9 +621,10 @@ impl Acct {
             match a {
                 Act::LoadAll => {
                     self.load_orgs(cl);
+                    self.load_account(cl);
                 }
                 Act::LoadRevs => {
-                    self.load_revs(cl);
+                    self.load_project(cl);
                 }
                 Act::StepUp => {
                     let r = cl.mfa_step_up(self.step_code.trim());
@@ -568,6 +678,46 @@ impl Acct {
                 }
                 Act::Reload => {
                     self.load_org(cl);
+                    self.load_account(cl);
+                }
+                Act::AddProjMember => {
+                    let pid = self.projects.get(self.proj).map(|p| s(p, "id")).unwrap_or_default();
+                    let r = cl.rpc(
+                        "add_project_member",
+                        &json!({"p_project": pid, "p_email": self.p_email.trim(), "p_role": PROJECT_ROLES[self.p_role].0}),
+                    );
+                    if self.ok(r, "Member added to the project.").is_some() {
+                        self.p_email.clear();
+                    }
+                    self.load_project(cl);
+                }
+                Act::SetProjRole(u, role) => {
+                    let pid = self.projects.get(self.proj).map(|p| s(p, "id")).unwrap_or_default();
+                    let r = cl.rpc("set_project_member_role", &json!({"p_project": pid, "p_user": u, "p_role": role}));
+                    self.ok(r, "Project role updated.");
+                    self.load_account(cl);
+                }
+                Act::RemoveProj(u) => {
+                    let pid = self.projects.get(self.proj).map(|p| s(p, "id")).unwrap_or_default();
+                    let r = cl.rpc("remove_project_member", &json!({"p_project": pid, "p_user": u}));
+                    self.ok(r, "Removed from the project.");
+                    self.load_account(cl);
+                }
+                Act::SetTier(u, t) => {
+                    let r = cl.rpc("set_account_tier", &json!({"p_user": u, "p_tier": t}));
+                    self.ok(r, "Account tier updated.");
+                    self.load_account(cl);
+                }
+                Act::DevSearch => {
+                    self.load_dev(cl);
+                }
+                Act::Invalidate => {
+                    let r = cl.rpc("dev_invalidate_cache_fact", &json!({"p_fact_id": self.fact_id.trim()}));
+                    if let Some(v) = self.ok(r, "") {
+                        self.msg = format!("{} cached answer(s) removed.", v);
+                        self.fact_id.clear();
+                    }
+                    self.load_dev(cl);
                 }
                 Act::CreateOrg => {
                     let r = cl.rpc("create_organisation", &json!({"p_name": self.new_org.trim()}));
@@ -577,10 +727,16 @@ impl Acct {
                     }
                 }
                 Act::CreateProj => {
-                    let r = cl.rpc("create_project", &json!({"p_org": org, "p_name": self.new_proj.trim(), "p_description": ""}));
-                    if self.ok(r, "Project created.").is_some() {
+                    let ws = if self.proj_ws == 0 {
+                        Value::Null
+                    } else {
+                        self.orgs.get(self.proj_ws - 1).map(|o| Value::String(o.0.clone())).unwrap_or(Value::Null)
+                    };
+                    let r = cl.rpc("create_project", &json!({"p_org": ws, "p_name": self.new_proj.trim(), "p_description": ""}));
+                    if self.ok(r, "Project created. You are its Admin.").is_some() {
                         self.new_proj.clear();
-                        self.load_org(cl);
+                        self.load_orgs(cl);
+                        self.load_account(cl);
                     }
                 }
                 Act::AddMember => {
@@ -617,14 +773,14 @@ impl Acct {
                     if self.ok(r, "Review recorded.").is_some() {
                         self.comment.clear();
                     }
-                    self.load_org(cl);
+                    self.load_project(cl);
                 }
                 Act::Approve(rev, yes) => {
                     let r = cl.rpc("approve_revision", &json!({"p_rev": rev, "p_approve": yes, "p_comment": self.comment}));
                     if self.ok(r, if yes { "Revision approved and locked." } else { "Revision rejected." }).is_some() {
                         self.comment.clear();
                     }
-                    self.load_org(cl);
+                    self.load_project(cl);
                 }
                 Act::Verify => {
                     let r = cl.rpc("verify_audit_chain", &json!({"p_org": org}));

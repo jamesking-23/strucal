@@ -156,10 +156,6 @@
 .vr-obs .h { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-11); }
 
 /* assistant */
-.as-sec { display: grid; gap: var(--s-2); }
-.as-answer { display: grid; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); white-space: pre-wrap; font-size: var(--t-13); line-height: 1.6; }
-.as-prop { border: 1px solid var(--line); }
-.as-pad { padding: var(--s-2) var(--s-3); }
 
 /* ----- tablet ----- */
 @media (max-width: 1199px) {
@@ -193,3 +189,44 @@
   .s-rail, .s-bar, .s-status, .wb-insp, .wb-rail, .wb-split, .wb-mtabs, .tabs .tools { display: none !important; }
   .shell, .wb, .wb-center { display: block; height: auto; overflow: visible; }
 }
+
+/* ---------------- StruCal Assistant window ---------------- */
+.asw { position: fixed; z-index: 60; right: 16px; bottom: 36px; width: min(440px, calc(100vw - 24px)); height: min(640px, calc(100vh - 110px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--elev-2); overflow: hidden; }
+.asw-h { flex: none; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 var(--s-2) 0 var(--s-3); border-bottom: 1px solid var(--line); }
+.asw-t { display: grid; gap: 1px; }
+.asw-t h2 { font-size: var(--t-14); letter-spacing: -0.01em; }
+.asw-sub { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-10); color: var(--ink-3); }
+.asw-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-4); }
+.asw-dot.ready { background: var(--ink-2); }
+.asw-dot.loading { background: var(--ink-4); }
+.asw-body { flex: 1; min-height: 0; overflow: auto; padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-3); background: var(--bg); }
+.asw-empty { display: grid; gap: var(--s-3); font-size: var(--t-13); color: var(--ink-3); }
+.asw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.asw-chip { height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); font-size: var(--t-12); color: var(--ink-2); cursor: pointer; transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.asw-chip:hover { border-color: var(--ink-3); color: var(--ink); }
+.asw-msg { max-width: 92%; display: grid; gap: 6px; }
+.asw-msg.user { align-self: flex-end; }
+.asw-msg.user .asw-text { background: var(--ink); color: var(--bg); border-radius: 12px 12px 4px 12px; padding: 8px 12px; }
+.asw-msg.assistant { align-self: flex-start; }
+.asw-msg.assistant .asw-text { background: var(--surface); border: 1px solid var(--line); border-radius: 12px 12px 12px 4px; padding: 10px 12px; }
+.asw-msg.notice .asw-text { background: var(--surface-2); color: var(--ink-2); }
+.asw-text { font-size: var(--t-13); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.asw-src { font: var(--t-10) var(--font-mono); color: var(--ink-4); letter-spacing: 0.02em; }
+.asw-prop { display: grid; gap: var(--s-2); padding: var(--s-2); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.asw-warn { color: var(--warn); }
+.asw-calc { flex: none; display: grid; gap: 6px; padding: var(--s-2) var(--s-3); border-top: 1px solid var(--line); background: var(--surface); }
+.asw-calc-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.asw-act { height: 26px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); font-size: var(--t-12); cursor: pointer; }
+.asw-act:hover:not(:disabled) { border-color: var(--ink-3); }
+.asw-act:disabled { opacity: 0.45; cursor: default; }
+.asw-step { width: auto; max-width: 160px; height: 26px; font-size: var(--t-12); }
+.asw-signin { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-top: 1px solid var(--line); font-size: var(--t-12); color: var(--ink-3); }
+.asw-compose { flex: none; display: grid; gap: 6px; padding: var(--s-2) var(--s-3) var(--s-3); border-top: 1px solid var(--line); background: var(--surface); }
+.asw-modes { display: flex; gap: 4px; }
+.asw-modes button { height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; font-size: var(--t-11); color: var(--ink-3); cursor: pointer; }
+.asw-modes button[aria-selected="true"] { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.asw-input { display: flex; gap: var(--s-2); align-items: flex-end; }
+.asw-input textarea { flex: 1; min-height: 40px; max-height: 140px; resize: vertical; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--sunken); font: var(--t-13) / 1.4 var(--font-ui); }
+.asw-input textarea:focus { outline: none; border-color: var(--signal); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 18%, transparent); }
+.asw-fine { font-size: var(--t-10); color: var(--ink-4); }
+@media (max-width: 760px) { .asw { right: 8px; left: 8px; bottom: 8px; width: auto; height: calc(100vh - 80px); } }

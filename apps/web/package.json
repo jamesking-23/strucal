@@ -3,11 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "download-model": "node scripts/download-model.js",
+    "predev": "node scripts/download-model.js",
     "dev": "next dev",
+    "prebuild": "node scripts/download-model.js",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --experimental-strip-types --test \"tests/**/*.test.mjs\""
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
     "@supabase/supabase-js": "^2.119.1",
     "next": "15.5.9",
     "react": "19.1.0",

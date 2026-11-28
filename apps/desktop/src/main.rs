@@ -6,6 +6,7 @@ mod cloud;
 mod loading;
 mod presets;
 mod project_page;
+mod router;
 mod secure_store;
 mod theme;
 mod update;
@@ -296,10 +297,10 @@ fn fmt_num(v: f64) -> String {
 fn discipline_of(id: &str) -> &'static str {
     match id {
         "combos" => "Actions",
-        "steelbeam" | "steelcol" | "beamcol" | "steeltension" | "bolted" | "weld" => "Structural steel",
+        "steelbeam" | "steelcol" | "beamcol" | "steeltension" | "baseplate" | "bolted" | "weld" => "Structural steel",
         "timber" | "timbercol" | "timbertension" => "Timber",
         "masonry" => "Masonry",
-        "pad" | "strip" | "raft" | "retaining" => "Foundations & geotechnics",
+        "pad" | "padecc" | "strip" | "raft" | "retaining" => "Foundations & geotechnics",
         _ => "Reinforced concrete",
     }
 }

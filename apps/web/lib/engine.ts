@@ -12,7 +12,11 @@ interface RawEngine {
   formula_registry(): string;
   engine_version(): string;
   analyse_project(project: string, previous: string): string;
+  quick_calc(kind: string, args: string): string;
 }
+
+/** Result of a deterministic quick calculation (plain text, no Markdown/LaTeX). */
+export interface QuickResult { ok: boolean; text: string; value?: number; unit?: string }
 
 export interface Engine {
   version: string;
@@ -26,6 +30,8 @@ export interface Engine {
   report(id: string, input: Record<string, unknown>): string;
   /** Project dependency analysis. Never throws. */
   analyse(nodes: ProjectNode[], baseline: NodeResult[] | null): ProjectResult;
+  /** Quick lookups and small calculations for the assistant's offline router. Never throws. */
+  quick(kind: string, args: Record<string, unknown>): QuickResult;
 }
 
 export const DEFAULT_PARAM_SET = "EN1992-1-1:2004/RECOMMENDED";
@@ -65,6 +71,7 @@ function wrap(raw: RawEngine): Engine {
     formulas: JSON.parse(raw.formula_registry()) as Formula[],
     run: (id, input) => guard((m) => failedResult([m], version), () => JSON.parse(raw.run_module(id, JSON.stringify(input))) as ModResult),
     report: (id, input) => guard((m) => `<!DOCTYPE html><html><body><p>${m}</p></body></html>`, () => raw.report_html(id, JSON.stringify(input))),
+    quick: (kind, args) => guard((m) => ({ ok: false, text: m }), () => JSON.parse(raw.quick_calc(kind, JSON.stringify(args))) as QuickResult),
     analyse: (nodes, baseline) => guard((m) => failedProject([m], version), () => JSON.parse(raw.analyse_project(JSON.stringify({ nodes }), baseline ? JSON.stringify(baseline) : "null")) as ProjectResult),
   };
 }

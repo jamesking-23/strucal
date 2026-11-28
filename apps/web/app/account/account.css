@@ -28,7 +28,7 @@
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .ac-pick { width: auto; max-width: 280px; }
 .ac-role { width: auto; height: 28px; min-width: 150px; }
-.ac-enroll { display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: start; }
+.ac-enroll { display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: flex-start; }
 .qr { width: 168px; padding: var(--s-2); background: #fff; border: 1px solid var(--line); }
 .secret { font: var(--t-12) var(--font-mono); overflow-wrap: anywhere; background: var(--sunken); padding: 4px var(--s-2); border: 1px solid var(--line); }
 .check { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-13); }

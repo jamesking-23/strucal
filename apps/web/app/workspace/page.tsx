@@ -16,6 +16,8 @@ import Viewport from "./Viewport";
 import Ledger from "./Ledger";
 import VerificationRail from "./VerificationRail";
 import Assistant from "./Assistant";
+import type { AssistantApp } from "../../lib/assistant/handlers";
+import { currentTheme, setTheme } from "../../lib/theme";
 import "./workbench.css";
 
 const STORE = "strucal.workspace.v1";
@@ -126,6 +128,17 @@ function Workbench() {
     e.preventDefault();
   };
 
+  // What the StruCal Assistant may do (Tier 1 offline commands): every action goes through the same state as the UI.
+  const assistantApp = useMemo<AssistantApp | null>(() => (!eng || !def || !f ? null : {
+    engine: eng, module: def, values: f, result: res,
+    setModule: (id) => setMid(id),
+    setValue: (key, value) => setF({ [key]: value } as Partial<FormValues>),
+    exportSheet: (kind) => exportAs(kind),
+    reset: resetAll,
+    toggleTheme: () => setTheme(currentTheme() === "obsidian" ? "drafting" : "obsidian"),
+    navigate: (path) => router.push(path),
+  }), [eng, def, f, res, setF, exportAs, resetAll, router]);
+
   if (!eng || !def || !f) return <AppShell section="workbench" crumbs={["Workbench"]}><EngineBoot error={loadErr} onRetry={retry} /></AppShell>;
 
   const ps = eng.paramSets.find((p) => p.id === f.param_set);
@@ -205,7 +218,7 @@ function Workbench() {
           <div className="wb-rail-b"><VerificationRail res={res} verdict={verdict} onOpenChecks={() => { setLedgerTab("checks"); setPane("ledger"); }} /></div>
         </aside>
       </div>
-      <Assistant open={assistant} onClose={() => setAssistant(false)} def={def} values={f} res={res} onApply={(patch) => setF(patch)} />
+      {assistantApp && <Assistant open={assistant} onClose={() => setAssistant(false)} def={def} values={f} res={res} onApply={(patch) => setF(patch)} app={assistantApp} />}
     </AppShell>
   );
 }

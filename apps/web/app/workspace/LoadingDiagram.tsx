@@ -276,6 +276,103 @@ function Punch({ v }: { v: V }) {
   );
 }
 
+
+const TW_CONT: Record<number, [boolean, boolean, boolean, boolean]> = { 1: [true, true, true, true], 2: [false, true, true, true], 3: [true, true, false, true], 4: [false, true, false, true], 5: [false, false, true, true], 6: [true, true, false, false], 7: [false, false, false, true], 8: [false, true, false, false] };
+const TW_NAME = ["Simply supported on four sides", "Interior panel", "One short edge discontinuous", "One long edge discontinuous", "Two adjacent edges discontinuous", "Two short edges discontinuous", "Two long edges discontinuous", "Three edges discontinuous (one long continuous)", "Three edges discontinuous (one short continuous)"];
+function TwoWayPanel({ v }: { v: V }) {
+  const lx = Math.max(1, n(v, "lx")), ly = Math.max(lx, n(v, "ly")), c = Math.round(n(v, "case"));
+  const w = 300, h = Math.max(90, Math.min(200, (w * lx) / ly)), x0 = 130, y0 = 60;
+  const ct = TW_CONT[c] ?? [false, false, false, false];
+  const edge = (on: boolean, x1: number, y1: number, x2: number, y2: number) => on
+    ? <line x1={x1} y1={y1} x2={x2} y2={y2} className="ld-restraint" />
+    : <line x1={x1} y1={y1} x2={x2} y2={y2} className="ld-sup" />;
+  return (
+    <Svg label="Two-way slab panel with edge conditions">
+      <rect x={x0} y={y0} width={w} height={h} className="ld-concrete" />
+      {edge(ct[0], x0, y0, x0, y0 + h)}{edge(ct[1], x0 + w, y0, x0 + w, y0 + h)}
+      {edge(ct[2], x0, y0, x0 + w, y0)}{edge(ct[3], x0, y0 + h, x0 + w, y0 + h)}
+      <text x={x0 + w / 2} y={y0 + h / 2 + 4} className="ld-txt load" textAnchor="middle">g k = {f(n(v, "gk"))} + self-weight · q k = {f(n(v, "qk"))} kN/m²</text>
+      <Dim x1={x0} x2={x0 + w} y={y0 + h + 22} label={`l y = ${f(ly)} mm`} />
+      <VDim x={x0 - 24} y1={y0} y2={y0 + h} label={`l x = ${f(lx)}`} />
+      <Note x={40} y={H - 30}>{TW_NAME[c] ?? TW_NAME[0]} · heavy edge = continuous, thin edge = discontinuous</Note>
+      <Note x={40} y={H - 12}>Uniform load on the whole panel · moment coefficients from BS 8110-1 Table 3.14 / Eq 15 · 1 m strips</Note>
+    </Svg>
+  );
+}
+function PrestressedSpan({ v }: { v: V }) {
+  const x1 = 70, x2 = 490, y = 150, d = 30, sag = Math.max(4, Math.min(d / 2 - 2, (n(v, "e") / Math.max(1, n(v, "h"))) * d));
+  return (
+    <Svg label="Simply supported prestressed beam with parabolic tendon">
+      <rect x={x1} y={y} width={x2 - x1} height={d} className="ld-concrete" />
+      <path d={`M${x1} ${y + d / 2} Q ${(x1 + x2) / 2} ${y + d / 2 + 2 * sag} ${x2} ${y + d / 2}`} className="ld-perim" fill="none" />
+      <HArrow x={x1 - 2} y={y + d / 2} len={36} />
+      <HArrow x={x2 + 2} y={y + d / 2} len={36} left />
+      <Udl x1={x1} x2={x2} y={y} label={`g k = ${f(n(v, "gk"))} + self-weight · q k = ${f(n(v, "qk"))} kN/m`} />
+      <Pin x={x1} y={y + d} /><Roller x={x2} y={y + d} />
+      <Dim x1={x1} x2={x2} y={y + d + 46} label={`L = ${f(n(v, "span"))} mm`} />
+      <text x={(x1 + x2) / 2 + 8} y={y + d / 2 + sag + 14} className="ld-txt">e = {f(n(v, "e"))} mm at mid-span</text>
+      <Note x={40} y={H - 12}>Parabolic tendon, A p = {f(n(v, "ap"))} mm², σ pm0 = {f(n(v, "sigma_pm0"))} MPa · {f(n(v, "loss_lt"))}% long-term losses</Note>
+    </Svg>
+  );
+}
+function TorsionSection({ v }: { v: V }) {
+  const bw = Math.max(1, n(v, "b")), hh = Math.max(1, n(v, "h")), sc = Math.min(110 / bw, 150 / hh);
+  const w = bw * sc, h = hh * sc, x0 = 230, y0 = 140 - h / 2, inset = Math.max(6, (n(v, "cover") + n(v, "link_dia") / 2) * sc);
+  return (
+    <Svg label="Rectangular section under torsion and shear">
+      <rect x={x0} y={y0} width={w} height={h} className="ld-concrete" />
+      <rect x={x0 + inset} y={y0 + inset} width={w - 2 * inset} height={h - 2 * inset} className="ld-perim" fill="none" />
+      <Moment x={x0 + w / 2} y={y0 + h / 2} r={Math.min(w, h) / 2 + 12} cw label={`T Ed = ${f(n(v, "t_ed"))} kNm`} lx={x0 + w + 30} ly={y0 + 10} />
+      <Arrow x={x0 + w / 2} y={y0 - 30} len={34} />
+      <text x={x0 + w / 2 + 10} y={y0 - 50} className="ld-txt load">V Ed = {f(n(v, "v_ed"))} kN</text>
+      <Dim x1={x0} x2={x0 + w} y={y0 + h + 22} label={`b = ${f(bw)}`} />
+      <VDim x={x0 - 40} y1={y0} y2={y0 + h} label={`h = ${f(hh)}`} />
+      <Note x={40} y={H - 30}>Thin-walled closed section, EN 1992-1-1 6.3.2</Note>
+      <Note x={40} y={H - 12}>Closed links at {f(n(v, "link_spacing"))} mm · dashed line = link centre line</Note>
+    </Svg>
+  );
+}
+function BasePlateLoad({ v }: { v: V }) {
+  const y = 150, cx = 280, cw = 50, pw = Math.min(240, Math.max(cw + 30, (n(v, "hp") / Math.max(1, n(v, "h"))) * cw));
+  return (
+    <Svg label="Column base plate in compression on a concrete foundation">
+      <rect x={cx - cw / 2} y={y - 100} width={cw} height={100} className="ld-steel" />
+      <rect x={cx - pw / 2} y={y} width={pw} height={8} className="ld-steel-2" />
+      <rect x={120} y={y + 8} width={320} height={70} className="ld-concrete" />
+      <Arrow x={cx} y={y - 104} len={40} />
+      <text x={cx + 12} y={y - 128} className="ld-txt load">N Ed = {f(n(v, "n_ed"))} kN (compression)</text>
+      {Array.from({ length: 7 }, (_, i) => <Arrow key={i} x={cx - pw / 2 + 8 + ((pw - 16) * i) / 6} y={y + 10} len={22} up />)}
+      <Dim x1={cx - pw / 2} x2={cx + pw / 2} y={y + 96} label={`h p = ${f(n(v, "hp"))} · t p = ${f(n(v, "tp"))} mm`} />
+      <Note x={40} y={H - 12}>Uniform bearing f jd over the effective T-stub area (EN 1993-1-8 6.2.5) · foundation {f(n(v, "hc"))} × {f(n(v, "bc"))} mm</Note>
+    </Svg>
+  );
+}
+function EccentricPad({ v }: { v: V }) {
+  const y = 140, x1 = 140, x2 = 420, depth = 36;
+  const N = n(v, "ng") + n(v, "nq"), M = n(v, "mg") + n(v, "mq") + n(v, "hq") * n(v, "d") / 1000;
+  const e = N > 0 ? M / N : 0, B = Math.max(1, n(v, "bx")) / 1000;
+  const r = Math.max(-1, Math.min(1, (6 * e) / B));
+  const pmax = 46, lo = pmax * Math.max(0, (1 - Math.abs(r)) / (1 + Math.abs(r)));
+  // moment clockwise (positive) loads the right-hand edge
+  const p1 = r >= 0 ? pmax : lo, p2 = r >= 0 ? lo : pmax;
+  return (
+    <Svg label="Pad footing with vertical load, moment and horizontal load">
+      <rect x={262} y={y - 80} width={36} height={80} className="ld-concrete" />
+      <Arrow x={280} y={y - 84} len={40} />
+      <text x={292} y={y - 112} className="ld-txt load">N G,k = {f(n(v, "ng"))} · N Q,k = {f(n(v, "nq"))} kN</text>
+      <Moment x={226} y={y - 46} r={18} cw label={`M G,k = ${f(n(v, "mg"))} · M Q,k = ${f(n(v, "mq"))} kNm`} lx={40} ly={y - 78} />
+      <HArrow x={x1 - 4} y={y + depth / 2} len={40} />
+      <text x={40} y={y + depth / 2 + 18} className="ld-txt load">H Q,k = {f(n(v, "hq"))} kN</text>
+      <rect x={x1} y={y} width={x2 - x1} height={depth} className="ld-concrete" />
+      <polygon points={`${x1},${y + depth + 4} ${x2},${y + depth + 4} ${x2},${y + depth + 4 + p1} ${x1},${y + depth + 4 + p2}`} className="ld-pressure" />
+      <Ground x1={60} x2={x1 - 10} y={y} /><Ground x1={x2 + 10} x2={500} y={y} />
+      <Dim x1={x1} x2={x2} y={y + depth + 64} label={`B = ${f(n(v, "bx"))} mm (moment direction) · L = ${f(n(v, "by"))} mm`} />
+      <Note x={40} y={H - 30}>Linear bearing pressure: trapezoid, or triangle when e &gt; B/6</Note>
+      <Note x={40} y={H - 12}>Allowable q = {f(n(v, "q_allow"))} kPa · sliding resistance on φ′ = {f(n(v, "phi"))}°</Note>
+    </Svg>
+  );
+}
+
 export default function LoadingDiagram({ id, values }: { id: string; values: V }) {
   switch (id) {
     case "steelbeam": case "timber": case "slab": case "stairs": return <SimpleSpan v={values} id={id} />;
@@ -283,6 +380,11 @@ export default function LoadingDiagram({ id, values }: { id: string; values: V }
     case "steeltension": case "timbertension": return <Tension v={values} id={id} />;
     case "masonry": return <MasonryWall v={values} />;
     case "punching": return <Punch v={values} />;
+    case "twoway": return <TwoWayPanel v={values} />;
+    case "prestressed": return <PrestressedSpan v={values} />;
+    case "torsion": return <TorsionSection v={values} />;
+    case "baseplate": return <BasePlateLoad v={values} />;
+    case "padecc": return <EccentricPad v={values} />;
     case "pad": case "strip": return <Footing v={values} id={id} />;
     case "raft": return <Raft v={values} />;
     case "retaining": return <Retaining v={values} />;

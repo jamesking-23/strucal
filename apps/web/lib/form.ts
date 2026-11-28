@@ -66,10 +66,10 @@ export function toPayload(def: ModDef, values: FormValues): Record<string, unkno
 /** Discipline used to group modules in navigation, derived from the module id. */
 export function disciplineOf(id: string): string {
   if (id === "combos") return "Actions";
-  if (["steelbeam", "steelcol", "beamcol", "steeltension", "bolted", "weld"].includes(id)) return "Structural steel";
+  if (["steelbeam", "steelcol", "beamcol", "steeltension", "baseplate", "bolted", "weld"].includes(id)) return "Structural steel";
   if (["timber", "timbercol", "timbertension"].includes(id)) return "Timber";
   if (id === "masonry") return "Masonry";
-  if (["pad", "strip", "raft", "retaining"].includes(id)) return "Foundations & geotechnics";
+  if (["pad", "padecc", "strip", "raft", "retaining"].includes(id)) return "Foundations & geotechnics";
   return "Reinforced concrete";
 }
 

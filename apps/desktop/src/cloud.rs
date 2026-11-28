@@ -222,12 +222,16 @@ impl Client {
         self.set_session(&v);
         Ok(())
     }
+    /// Creates an account through the `signup` Edge Function (server-side, already confirmed: no verification email,
+    /// so free-tier email rate limits never block sign-up), then signs in with the chosen password.
     pub fn sign_up(&self, email: &str, pw: &str, name: &str) -> Result<(), String> {
-        self.call("POST", "/auth/v1/signup", Some(&json!({"email": email, "password": pw, "data": {"display_name": name}})), &[])
+        let r = self
+            .call("POST", "/functions/v1/signup", Some(&json!({"email": email, "password": pw, "display_name": name})), &[])
             .map_err(|e| e.1)?;
-        self.sign_in(email, pw).map_err(|e| {
-            format!("Account created, but sign-in failed ({e}). If email confirmation is on, click the link in your email first.")
-        })
+        if let Some(e) = r.get("error").and_then(|e| e.as_str()) {
+            return Err(e.to_string());
+        }
+        self.sign_in(email, pw).map_err(|e| format!("Account created, but sign-in failed: {e}"))
     }
     /// Signs out everywhere in the app (all clones share the session) and removes the stored session.
     pub fn sign_out(&self) {

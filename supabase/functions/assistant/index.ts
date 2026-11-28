@@ -53,6 +53,8 @@ export function toPlainText(s: string): string {
   let t = s.replace(/\r\n/g, "\n");
   t = t.replace(/```[a-zA-Z]*\n?([\s\S]*?)```/g, "$1");
   t = t.replace(/`([^`]*)`/g, "$1");
+  // flatten sub/superscripts first so nested arguments (\frac{M_{Ed}}{M_{Rd}}) resolve
+  t = t.replace(/\^\{?2\}?/g, "²").replace(/\^\{?3\}?/g, "³").replace(/_\{([^{}]*)\}/g, "$1").replace(/\^\{([^{}]*)\}/g, "^($1)");
   // LaTeX → Unicode
   const rep: [RegExp, string][] = [
     [/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1) ÷ ($2)"], [/\\sqrt\{([^{}]*)\}/g, "√($1)"], [/\\times/g, "×"], [/\\cdot/g, "·"],
@@ -62,8 +64,6 @@ export function toPlainText(s: string): string {
     [/\\text\{([^{}]*)\}/g, "$1"], [/\\mathrm\{([^{}]*)\}/g, "$1"], [/\\left|\\right/g, ""],
   ];
   for (const [a, b] of rep) t = t.replace(a, b);
-  t = t.replace(/\^\{?2\}?/g, "²").replace(/\^\{?3\}?/g, "³");
-  t = t.replace(/_\{([^{}]*)\}/g, "$1");
   t = t.replace(/\$+/g, "").replace(/\\/g, "");
   // Markdown → plain
   t = t.replace(/^\s{0,3}#{1,6}\s*(.+)$/gm, (_m, h: string) => h.toUpperCase());

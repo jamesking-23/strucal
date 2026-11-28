@@ -270,6 +270,56 @@ function Body({ d, dims }: { d: Drawing; dims: boolean }) {
         </Svg>
       );
     }
+    case "TwoWay": {
+      const sc = fit(d.ly, d.lx, 320, 240), W = d.ly * sc, H = d.lx * sc, ox = M, oy = 24;
+      const cont: boolean[] = ({ 1: [true, true, true, true], 2: [false, true, true, true], 3: [true, true, false, true], 4: [false, true, false, true], 5: [false, false, true, true], 6: [true, true, false, false], 7: [false, false, false, true], 8: [false, true, false, false] } as Record<number, boolean[]>)[d.case] ?? [false, false, false, false];
+      return (
+        <Svg w={W + 2 * M} h={H + oy + M + 24} label={`Two-way slab panel ${d.lx} by ${d.ly} millimetres`}>
+          <rect x={ox} y={oy} width={W} height={H} className="m-plate-2 m-edge" />
+          {cont[0] && <line x1={ox} y1={oy} x2={ox} y2={oy + H} className="m-cont" />}
+          {cont[1] && <line x1={ox + W} y1={oy} x2={ox + W} y2={oy + H} className="m-cont" />}
+          {cont[2] && <line x1={ox} y1={oy} x2={ox + W} y2={oy} className="m-cont" />}
+          {cont[3] && <line x1={ox} y1={oy + H} x2={ox + W} y2={oy + H} className="m-cont" />}
+          <line x1={ox + W / 2} y1={oy + 8} x2={ox + W / 2} y2={oy + H - 8} className="m-axis" />
+          <line x1={ox + 8} y1={oy + H / 2} x2={ox + W - 8} y2={oy + H / 2} className="m-axis" />
+          <Dim show={dims} a={[ox, oy + H]} b={[ox + W, oy + H]} side="below" label={`ly = ${fmt(d.ly)}`} />
+          <Dim show={dims} a={[ox, oy]} b={[ox, oy + H]} side="left" label={`lx = ${fmt(d.lx)}`} />
+          {dims && <Note x={ox + W / 2} y={oy + H + 46}>plan · h = {fmt(d.h)} · {d.case === 0 ? "simply supported" : `case ${d.case} (heavy = continuous edge)`}</Note>}
+        </Svg>
+      );
+    }
+    case "Prestressed": {
+      const sc = fit(d.b, d.h, 200, 260), W = d.b * sc, H = d.h * sc, ox = M, oy = 24, ty = oy + H / 2 + d.e * sc;
+      const r = Math.min(W / 3, Math.max(3, Math.sqrt(d.ap / Math.PI) * sc));
+      return (
+        <Svg w={W + 2 * M + 70} h={H + oy + M} label={`Prestressed section ${d.b} by ${d.h} millimetres`}>
+          <rect x={ox} y={oy} width={W} height={H} className="m-concrete m-edge" />
+          <line x1={ox - 12} y1={oy + H / 2} x2={ox + W + 12} y2={oy + H / 2} className="m-axis" />
+          <circle cx={ox + W / 2} cy={ty} r={r + 3} className="m-hole" />
+          <circle cx={ox + W / 2} cy={ty} r={r} className="m-bar" />
+          <Dim show={dims} a={[ox, oy + H]} b={[ox + W, oy + H]} side="below" label={`b = ${fmt(d.b)}`} />
+          <Dim show={dims} a={[ox, oy]} b={[ox, oy + H]} side="left" label={`h = ${fmt(d.h)}`} />
+          <Dim show={dims} a={[ox + W, oy + H / 2]} b={[ox + W, ty]} side="right" off={16} label={`e = ${fmt(d.e)}`} />
+          {dims && <Note x={ox + W + 40} y={ty + 4} anchor="start">Ap = {fmt(d.ap)} mm²</Note>}
+        </Svg>
+      );
+    }
+    case "BasePlate": {
+      const sc = fit(d.hp, d.bp, 260, 260), W = d.hp * sc, H = d.bp * sc, ox = M, oy = 30;
+      const cx0 = ox + ((d.hp - d.h) / 2) * sc, cy0 = oy + ((d.bp - d.b) / 2) * sc, cc = d.c * sc;
+      return (
+        <Svg w={W + 2 * M} h={H + oy + M} label={`Base plate ${d.hp} by ${d.bp} millimetres`}>
+          <rect x={ox} y={oy} width={W} height={H} className="m-plate m-edge" />
+          <rect x={Math.max(ox, cx0 - cc)} y={Math.max(oy, cy0 - cc)} width={Math.min(W, d.h * sc + 2 * cc)} height={Math.min(H, d.b * sc + 2 * cc)} className="m-link" />
+          <rect x={cx0} y={cy0} width={d.tf * sc} height={d.b * sc} className="m-steel" />
+          <rect x={cx0 + (d.h - d.tf) * sc} y={cy0} width={d.tf * sc} height={d.b * sc} className="m-steel" />
+          <rect x={cx0} y={cy0 + ((d.b - d.tw) / 2) * sc} width={d.h * sc} height={d.tw * sc} className="m-steel" />
+          <Dim show={dims} a={[ox, oy + H]} b={[ox + W, oy + H]} side="below" label={`hp = ${fmt(d.hp)}`} />
+          <Dim show={dims} a={[ox, oy]} b={[ox, oy + H]} side="left" label={`bp = ${fmt(d.bp)}`} />
+          {dims && <Note x={ox + W / 2} y={oy - 10}>plan · effective width c = {d.c.toFixed(0)} mm (dashed)</Note>}
+        </Svg>
+      );
+    }
     default:
       return null;
   }

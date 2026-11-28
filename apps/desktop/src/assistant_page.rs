@@ -1,4 +1,6 @@
-//! Engineering assistant window: explains the deterministic calculation, proposes inputs (never applied without confirmation).
+//! Engineering assistant window. Tier 1 runs offline through `router` (engine-computed answers and app commands);
+//! anything else goes to the online assistant (Tier 3) when signed in. It explains the deterministic calculation and
+//! proposes inputs, which are never applied without confirmation.
 use super::*;
 use serde_json::{json, Value};
 use std::sync::mpsc::{channel, Receiver};
@@ -10,7 +12,8 @@ pub struct Asst {
     step: usize,
     busy: bool,
     rx: Option<Receiver<(String, Result<Value, String>)>>,
-    answer: String,
+    /// Conversation: (from the user, text, source label).
+    thread: Vec<(bool, String, &'static str)>,
     err: String,
     prop: Option<(Vec<(String, f64)>, Vec<String>, String)>,
 }
@@ -40,14 +43,14 @@ impl App {
     }
     fn asst_call(&mut self, task: &str, question: String, context: Value) {
         if !self.cl.signed_in() {
-            self.asst.err = "Sign in on the Account page to use the assistant.".into();
+            self.asst.err =
+                "Online answers need a StruCal account. Sign in on the Account page; offline commands keep working without one.".into();
             return;
         }
         let (tx, rx) = channel();
         self.asst.rx = Some(rx);
         self.asst.busy = true;
         self.asst.err.clear();
-        self.asst.answer.clear();
         self.asst.prop = None;
         let c = self.cl.clone();
         let t = task.to_string();
@@ -62,7 +65,15 @@ impl App {
                 Ok((task, r)) => {
                     self.asst.busy = false;
                     match r {
-                        Err(e) => self.asst.err = e,
+                        Err(e) => {
+                            let offline = e.contains("onnect") || e.contains("resolve") || e.contains("timed out") || e.contains("Network");
+                            self.asst.err = if offline {
+                                "YOU ARE OFFLINE. This question needs the online assistant. Offline commands still work: try \"help\"."
+                                    .into()
+                            } else {
+                                e
+                            };
+                        }
                         Ok(v) => {
                             let text = v["answer"].as_str().unwrap_or("").to_string();
                             if task == "propose" {
@@ -98,7 +109,7 @@ impl App {
                                     Err(_) => self.asst.err = "The assistant's reply could not be read as inputs. Try rephrasing.".into(),
                                 }
                             } else {
-                                self.asst.answer = text;
+                                self.asst.thread.push((false, crate::router::plain(&text), "Online · AI explanation"));
                             }
                         }
                     }
@@ -120,26 +131,36 @@ impl App {
         let mut apply = false;
         let mut discard = false;
         egui::Window::new("StruCal Assistant").open(&mut open).anchor(egui::Align2::RIGHT_TOP, [-334.0, 54.0]).default_width(380.0).resizable(true).show(ctx, |ui| {
-            ui.label(RichText::new("The assistant explains the calculation shown. It never calculates or changes results, and cannot approve a design. All numbers come from the deterministic engine.").size(11.5).color(mute()));
-            if !self.cl.signed_in() { ui.colored_label(amber(), "Sign in on the Account page to use the assistant."); return; }
+            let signed = self.cl.signed_in();
+            ui.label(RichText::new("Offline commands run on the engine. Other questions go to the online assistant. All design numbers come from the deterministic engine.").size(11.0).color(mute()));
             let ok = self.result.as_ref().is_some_and(|r| r.ok);
-            ui.horizontal_wrapped(|ui| { for (t, l) in [("summarise", "Summarise result"), ("governing", "Why does this check govern?"), ("explain", "Explain the working"), ("missing", "What might be missing?")] { if ui.add_enabled(!self.asst.busy && ok, egui::Button::new(l)).clicked() { call = Some((t, String::new())); } } });
-            if let Some(r) = &self.result { if r.ok { ui.horizontal(|ui| {
-                ui.label("Explain one step:");
-                let cur = r.trace.steps.get(self.asst.step).map(|s| format!("{}. {}", self.asst.step + 1, s.title)).unwrap_or_default();
-                egui::ComboBox::from_id_salt("asststep").width(200.0).selected_text(cur).show_ui(ui, |ui| { for (i, s) in r.trace.steps.iter().enumerate() { ui.selectable_value(&mut self.asst.step, i, format!("{}. {}", i + 1, s.title)); } });
-                if ui.add_enabled(!self.asst.busy, egui::Button::new("Explain")).clicked() { call = Some(("explain_step", String::new())); }
-            }); } }
+            if signed && ok {
+                ui.horizontal_wrapped(|ui| { for (t, l) in [("summarise", "Summarise result"), ("governing", "Why does this check govern?"), ("explain", "Explain the working"), ("missing", "What might be missing?")] { if ui.add_enabled(!self.asst.busy, egui::Button::new(l)).clicked() { call = Some((t, String::new())); } } });
+                if let Some(r) = &self.result { ui.horizontal(|ui| {
+                    ui.label("Explain one step:");
+                    let cur = r.trace.steps.get(self.asst.step).map(|s| format!("{}. {}", self.asst.step + 1, s.title)).unwrap_or_default();
+                    egui::ComboBox::from_id_salt("asststep").width(200.0).selected_text(cur).show_ui(ui, |ui| { for (i, s) in r.trace.steps.iter().enumerate() { ui.selectable_value(&mut self.asst.step, i, format!("{}. {}", i + 1, s.title)); } });
+                    if ui.add_enabled(!self.asst.busy, egui::Button::new("Explain")).clicked() { call = Some(("explain_step", String::new())); }
+                }); }
+            }
             ui.separator();
-            ui.add(egui::TextEdit::multiline(&mut self.asst.q).desired_rows(3).desired_width(f32::INFINITY).hint_text("Ask a question, or describe the member in words (for example: 300 wide, 500 deep beam, C30/37 concrete) to get proposed inputs"));
-            ui.horizontal(|ui| {
-                if ui.add_enabled(!self.asst.busy && !self.asst.q.trim().is_empty(), egui::Button::new("Ask")).clicked() { call = Some(("chat", self.asst.q.clone())); }
-                if ui.add_enabled(!self.asst.busy && !self.asst.q.trim().is_empty(), egui::Button::new("Propose inputs from description")).clicked() { call = Some(("propose", self.asst.q.clone())); }
+            egui::ScrollArea::vertical().id_salt("asstthread").max_height(260.0).stick_to_bottom(true).show(ui, |ui| {
+                if self.asst.thread.is_empty() { ui.label(RichText::new("Try: area of 4H20 · which check governs · convert 100 kN to kips · open punching shear · help").size(11.0).color(mute())); }
+                for (user, t, src) in &self.asst.thread {
+                    if *user { ui.label(RichText::new(t).strong()); } else { ui.label(t); ui.label(RichText::new(*src).size(10.0).color(mute())); }
+                    ui.add_space(6.0);
+                }
             });
+            let resp = ui.add(egui::TextEdit::multiline(&mut self.asst.q).desired_rows(2).desired_width(f32::INFINITY).hint_text("Ask, or give a command. Enter sends; Shift+Enter for a new line."));
+            let enter = resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift);
+            ui.horizontal(|ui| {
+                if (ui.add_enabled(!self.asst.busy && !self.asst.q.trim().is_empty(), egui::Button::new("Send")).clicked() || enter) && !self.asst.q.trim().is_empty() { call = Some(("route", self.asst.q.trim().to_string())); }
+                if signed && ui.add_enabled(!self.asst.busy && !self.asst.q.trim().is_empty(), egui::Button::new("Propose inputs from description")).clicked() { call = Some(("propose", self.asst.q.clone())); }
+            });
+            if !signed { ui.label(RichText::new("Signed out: offline commands only.").size(10.5).color(mute())); }
             if self.asst.busy { ui.label(RichText::new("Thinking...").color(mute())); }
             if !self.asst.err.is_empty() { ui.colored_label(red(), &self.asst.err); }
             egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                if !self.asst.answer.is_empty() { ui.label(&self.asst.answer); ui.label(RichText::new("AI-generated explanation of the deterministic calculation. Check it against the calculation sheet and the standard.").size(10.5).color(mute())); }
                 if let Some((props, missing, notes)) = &self.asst.prop {
                     ui.label(RichText::new("Proposed inputs (not applied yet)").strong());
                     if props.is_empty() { ui.label(RichText::new("No input values could be taken from the description.").color(mute())); }
@@ -169,6 +190,47 @@ impl App {
         }
         if discard {
             self.asst.prop = None;
+        }
+        if let Some(("route", q)) = call {
+            self.asst.q.clear();
+            self.asst.err.clear();
+            self.asst.thread.push((true, q.clone(), ""));
+            let action = {
+                let cx = crate::router::Ctx { defs: &self.defs, mi: self.mi, mode: &self.st[self.mi].mode, result: self.result.as_ref() };
+                crate::router::route(&q, &cx)
+            };
+            use crate::router::Action;
+            match action {
+                Action::Text(t) => self.asst.thread.push((false, t, "Offline · engine")),
+                Action::Open(i, t) => {
+                    self.select_module(i);
+                    self.asst.thread.push((false, t, "Offline · engine"));
+                }
+                Action::Set(i, v, t) => {
+                    self.st[self.mi].vals[i] = v;
+                    self.sync_text(self.mi);
+                    self.run();
+                    self.asst.thread.push((false, t, "Offline · engine"));
+                }
+                Action::Reset(t) => {
+                    let defaults: Vec<f64> = self.defs[self.mi].fields.iter().map(|f| f.default).collect();
+                    self.st[self.mi].vals = defaults;
+                    self.sync_text(self.mi);
+                    self.run();
+                    self.asst.thread.push((false, t, "Offline · engine"));
+                }
+                Action::Online => {
+                    if !self.cl.signed_in() {
+                        self.asst.thread.push((false, "Online answers need a StruCal account. Sign in on the Account page; offline commands keep working without one (type \"help\").".into(), "Notice"));
+                    } else {
+                        let about_calc = self.result.as_ref().is_some_and(|r| r.ok)
+                            && regex::Regex::new(r"(?i)\b(this|my|current|the)\s+(calc|calculation|result|design|member|beam|column|slab|footing|wall|check|section)\b|\bwhy (does|did) (it|this)\b|\b(governing|utili[sz]ation)\b").is_ok_and(|r| r.is_match(&q));
+                        let ctx = if about_calc { self.asst_context() } else { json!({"module": self.defs[self.mi].title}) };
+                        self.asst_call(if about_calc { "chat" } else { "ask" }, q, ctx);
+                    }
+                }
+            }
+            call = None;
         }
         if let Some((t, q)) = call {
             let mut c = self.asst_context();

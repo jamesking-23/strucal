@@ -61,7 +61,10 @@ export type Drawing =
   | { kind: "Column"; b: number; h: number; cover: number; link_dia: number; bar_dia: number; n_face: number }
   | { kind: "Plate"; b: number; t: number; n_holes: number; d0: number }
   | { kind: "Punching"; c1: number; c2: number; h: number; d: number; pos: number }
-  | { kind: "Masonry"; t: number; h: number; e: number };
+  | { kind: "Masonry"; t: number; h: number; e: number }
+  | { kind: "TwoWay"; lx: number; ly: number; h: number; case: number }
+  | { kind: "Prestressed"; b: number; h: number; e: number; ap: number }
+  | { kind: "BasePlate"; hp: number; bp: number; h: number; b: number; tw: number; tf: number; c: number };
 
 export interface ModResult {
   outputs: Output[];

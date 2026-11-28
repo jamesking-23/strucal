@@ -5,7 +5,8 @@ Structural calculation and verification platform.
 - `crates/wasm` - engine compiled to WebAssembly for the web app (output committed to `apps/web/public/wasm`)
 - `apps/web` - Next.js web app: landing page, workspace, project, standards and account screens
 - `apps/desktop` - native Windows desktop app (egui; uses the engine directly, no webview)
-- `supabase` - backend migrations and the assistant edge function
+- `supabase` - backend migrations and edge functions (assistant, signup)
+- `docs` - [User Guide](docs/USER_GUIDE.md), [Developer and Architecture Guide](docs/DEVELOPER_GUIDE.md), [Handover and Maintenance](docs/HANDOVER.md); see also [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Prerequisites
 - Rust stable with the `wasm32-unknown-unknown` target: `rustup target add wasm32-unknown-unknown`
@@ -31,7 +32,7 @@ node scripts/wasm-smoke.mjs
 ```bash
 cd apps/web
 npm ci
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3000 (first run downloads the offline assistant model, about 35 MB)
 npm run build && npm start
 ```
 The workbench design system lives in `apps/web/app/globals.css` (tokens: surfaces, rules, ink, signal, verification status, drawing materials; light and dark) with React primitives in `apps/web/app/ui/` and the engineering components (inspector, module picker, dimensioned viewport, calculation sheet, verification rail) in `apps/web/app/workspace/`. Inputs are kept in browser storage; local projects can be exported and imported as JSON.
@@ -46,5 +47,6 @@ Windows releases are built by `.github/workflows/desktop.yml`. The desktop workb
 ```bash
 cargo fmt --all --check
 cargo test -p strucal-engine
-cd apps/web && npx tsc --noEmit && npm run build
+cargo test -p strucal-desktop
+cd apps/web && npx tsc --noEmit && npm test && npm run build
 ```

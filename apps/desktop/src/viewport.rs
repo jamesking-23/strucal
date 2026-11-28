@@ -144,6 +144,18 @@ fn extent(d: &Drawing) -> (f32, f32) {
             let sc = fit(*t, *h, 120.0, 280.0);
             ((*t as f32 * sc).max(14.0) + 2.0 * M + 140.0, *h as f32 * sc + 50.0 + M)
         }
+        Drawing::TwoWay { lx, ly, .. } => {
+            let sc = fit(*ly, *lx, 320.0, 240.0);
+            (*ly as f32 * sc + 2.0 * M, *lx as f32 * sc + 24.0 + M + 20.0)
+        }
+        Drawing::Prestressed { b, h, .. } => {
+            let sc = fit(*b, *h, 200.0, 260.0);
+            (*b as f32 * sc + 2.0 * M + 60.0, *h as f32 * sc + 24.0 + M)
+        }
+        Drawing::BasePlate { hp, bp, .. } => {
+            let sc = fit(*hp, *bp, 260.0, 260.0);
+            (*hp as f32 * sc + 2.0 * M, *bp as f32 * sc + 24.0 + M)
+        }
     }
 }
 
@@ -163,6 +175,9 @@ fn valid(d: &Drawing) -> bool {
         Drawing::Plate { b, t, d0, .. } => vec![*b, *t, *d0],
         Drawing::Punching { c1, c2, h, d, .. } => vec![*c1, *c2, *h, *d],
         Drawing::Masonry { t, h, e } => vec![*t, *h, *e],
+        Drawing::TwoWay { lx, ly, h, .. } => vec![*lx, *ly, *h],
+        Drawing::Prestressed { b, h, e, ap } => vec![*b, *h, *e, *ap],
+        Drawing::BasePlate { hp, bp, h, b, tw, tf, c } => vec![*hp, *bp, *h, *b, *tw, *tf, *c],
     };
     v.iter().all(|x| x.is_finite() && *x >= 0.0)
 }
@@ -493,6 +508,91 @@ fn draw(pen: &Pen, d: &Drawing) {
             pen.dim_v(oy, oy + hh, ox, -40.0, &format!("h = {}", fmt(*h)));
             if pen.dims {
                 pen.note(ex + 8.0, oy - 34.0, &format!("N Ed at e = {}", fmt(*e)), Align2::LEFT_CENTER);
+            }
+        }
+        Drawing::TwoWay { lx, ly, h, case } => {
+            let sc = fit(*ly, *lx, 320.0, 240.0);
+            let (w, hh, ox, oy) = (*ly as f32 * sc, *lx as f32 * sc, M, 24.0);
+            pen.rect(ox, oy, w, hh, pal().m_concrete.gamma_multiply(0.6), true);
+            // continuous edges (BS 8110 Table 3.14 case) drawn heavy; discontinuous edges thin
+            // edges: [short edge left, short edge right, long edge top, long edge bottom]
+            let cont: [bool; 4] = match case {
+                1 => [true, true, true, true],
+                2 => [false, true, true, true],
+                3 => [true, true, false, true],
+                4 => [false, true, false, true],
+                5 => [false, false, true, true],
+                6 => [true, true, false, false],
+                7 => [false, false, false, true],
+                8 => [false, true, false, false],
+                _ => [false, false, false, false],
+            };
+            let heavy = Stroke::new(3.0_f32, tx());
+            if cont[0] {
+                pen.p.line_segment([pen.at(ox, oy), pen.at(ox, oy + hh)], heavy);
+            }
+            if cont[1] {
+                pen.p.line_segment([pen.at(ox + w, oy), pen.at(ox + w, oy + hh)], heavy);
+            }
+            if cont[2] {
+                pen.p.line_segment([pen.at(ox, oy), pen.at(ox + w, oy)], heavy);
+            }
+            if cont[3] {
+                pen.p.line_segment([pen.at(ox, oy + hh), pen.at(ox + w, oy + hh)], heavy);
+            }
+            pen.axis(ox + w / 2.0, oy + 8.0, ox + w / 2.0, oy + hh - 8.0);
+            pen.axis(ox + 8.0, oy + hh / 2.0, ox + w - 8.0, oy + hh / 2.0);
+            pen.dim_h(ox, ox + w, oy + hh, 22.0, &format!("ly = {}", fmt(*ly)));
+            pen.dim_v(oy, oy + hh, ox, -22.0, &format!("lx = {}", fmt(*lx)));
+            if pen.dims {
+                pen.note(
+                    ox + w / 2.0,
+                    oy + hh + 44.0,
+                    &format!(
+                        "plan · h = {} · {}",
+                        fmt(*h),
+                        if *case == 0 { "simply supported".to_string() } else { format!("case {} (heavy = continuous edge)", case) }
+                    ),
+                    Align2::CENTER_CENTER,
+                );
+            }
+        }
+        Drawing::Prestressed { b, h, e, ap } => {
+            let sc = fit(*b, *h, 200.0, 260.0);
+            let (w, hh, ox, oy) = (*b as f32 * sc, *h as f32 * sc, M, 24.0);
+            pen.rect(ox, oy, w, hh, pal().m_concrete, true);
+            pen.axis(ox - 12.0, oy + hh / 2.0, ox + w + 12.0, oy + hh / 2.0);
+            let ty = oy + hh / 2.0 + *e as f32 * sc;
+            let r = ((*ap as f32 / std::f32::consts::PI).sqrt() * sc).clamp(3.0, w / 3.0);
+            pen.p.circle_filled(pen.at(ox + w / 2.0, ty), r, tx());
+            pen.p.circle_stroke(pen.at(ox + w / 2.0, ty), r + 3.0, Stroke::new(1.0_f32, tx()));
+            pen.dim_h(ox, ox + w, oy + hh, 22.0, &format!("b = {}", fmt(*b)));
+            pen.dim_v(oy, oy + hh, ox, -22.0, &format!("h = {}", fmt(*h)));
+            pen.dim_v(oy + hh / 2.0, ty, ox + w, 18.0, &format!("e = {}", fmt(*e)));
+            if pen.dims {
+                pen.note(ox + w + 34.0, ty, &format!("Ap = {} mm²", fmt(*ap)), Align2::LEFT_CENTER);
+            }
+        }
+        Drawing::BasePlate { hp, bp, h, b, tw, tf, c } => {
+            let sc = fit(*hp, *bp, 260.0, 260.0);
+            let (w, hh, ox, oy) = (*hp as f32 * sc, *bp as f32 * sc, M, 24.0);
+            pen.rect(ox, oy, w, hh, pal().surface3, true);
+            let (cx0, cy0) = (ox + (*hp - *h) as f32 / 2.0 * sc, oy + (*bp - *b) as f32 / 2.0 * sc);
+            let cc = *c as f32 * sc;
+            // effective area outline (T-stubs) dashed
+            pen.dashed_rect(
+                (cx0 - cc).max(ox),
+                (cy0 - cc).max(oy),
+                (*h as f32 * sc + 2.0 * cc).min(w),
+                (*b as f32 * sc + 2.0 * cc).min(hh),
+            );
+            pen.rect(cx0, cy0, *tf as f32 * sc, *b as f32 * sc, pal().m_steel, false);
+            pen.rect(cx0 + (*h - *tf) as f32 * sc, cy0, *tf as f32 * sc, *b as f32 * sc, pal().m_steel, false);
+            pen.rect(cx0, cy0 + (*b - *tw) as f32 / 2.0 * sc, *h as f32 * sc, *tw as f32 * sc, pal().m_steel, false);
+            pen.dim_h(ox, ox + w, oy + hh, 22.0, &format!("hp = {}", fmt(*hp)));
+            pen.dim_v(oy, oy + hh, ox, -22.0, &format!("bp = {}", fmt(*bp)));
+            if pen.dims {
+                pen.note(ox + w / 2.0, oy - 10.0, &format!("plan · effective width c = {:.0} mm (dashed)", c), Align2::CENTER_BOTTOM);
             }
         }
     }
