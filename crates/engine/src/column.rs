@@ -318,7 +318,7 @@ pub fn run(v: &Value) -> ModResult {
         "",
         "A_{s1} = A_{s2} = n_{face}·π·φ^{2}/4;   A_{s,tot} = 2·A_{s1}",
         &format!("= {} × π × {}^{{2}}/4 = {:.0} mm^{{2}} per face", ev.nface, phi, ev.a_each),
-        &format!("A_{{s,tot}} = {:.0} mm^{{2}}  ({}T{})", a_prov, 2 * ev.nface, phi),
+        &format!("A_{{s,tot}} = {:.0} mm^{{2}}  ({}H{})", a_prov, 2 * ev.nface, phi),
         "Reinforcement in the two faces parallel to b only. Side bars are not counted in the resistance.",
     );
     let s = S { b, h, d2, a: ev.a_each, fcd, fyd };
@@ -420,7 +420,7 @@ pub fn run(v: &Value) -> ModResult {
     let s_max = (20.0 * phi).min(b.min(h)).min(400.0);
     let s_max_r = (s_max / 25.0).floor() * 25.0;
     let link_s = if check { s_in } else { s_max_r };
-    t.step(s5, "Links: size and spacing", "EN 1992-1-1 cl. 9.5.3(1), 9.5.3(3)", "φ_{link} ≥ max(6 mm ; φ/4);   s_{cl,max} = min(20·φ ; min(b, h) ; 400 mm)", &format!("φ_link,min = max(6 ; {}/4) = {:.1} mm;  s_max = min({:.0} ; {:.0} ; 400) = {:.0} mm", phi, link_min, 20.0 * phi, b.min(h), s_max), &if check { format!("Provided T{} @ {:.0} mm", ldia, link_s) } else { format!("Use T{} links @ {:.0} mm c/c", ldia, link_s) }, "Spacing reduced to 0.6× within the height h above and below beams/slabs (cl. 9.5.3(4)) and at laps: detail on drawings. Tie requirement for bars beyond 150 mm of a restrained corner bar (cl. 9.5.3(6)) is not checked.");
+    t.step(s5, "Links: size and spacing", "EN 1992-1-1 cl. 9.5.3(1), 9.5.3(3)", "φ_{link} ≥ max(6 mm ; φ/4);   s_{cl,max} = min(20·φ ; min(b, h) ; 400 mm)", &format!("φ_link,min = max(6 ; {}/4) = {:.1} mm;  s_max = min({:.0} ; {:.0} ; 400) = {:.0} mm", phi, link_min, 20.0 * phi, b.min(h), s_max), &if check { format!("Provided H{} @ {:.0} mm", ldia, link_s) } else { format!("Use H{} links @ {:.0} mm c/c", ldia, link_s) }, "Spacing reduced to 0.6× within the height h above and below beams/slabs (cl. 9.5.3(4)) and at laps: detail on drawings. Tie requirement for bars beyond 150 mm of a restrained corner bar (cl. 9.5.3(6)) is not checked.");
     checks.push(chk(
         "Link diameter",
         "EN 1992-1-1 9.5.3(1)",
@@ -461,8 +461,8 @@ pub fn run(v: &Value) -> ModResult {
         kv("Design moment M Ed", format!("{:.1} kNm{}", ev.m_tot, if slender { format!("  (M2 = {:.1})", ev.m2) } else { String::new() })),
         kv("Moment resistance M Rd", ev.m_rd.map(|(m, _)| format!("{:.1} kNm", m)).unwrap_or("n/a".into())),
         kv("Axial capacity N Rd,0", format!("{:.0} kN", nrd0)),
-        kv("Longitudinal steel", format!("{}T{}  ({:.0} mm²)", 2 * ev.nface, phi, a_prov)),
-        kv("Links", format!("T{} @ {:.0} c/c", ldia, link_s)),
+        kv("Longitudinal steel", format!("{}H{}  ({:.0} mm²)", 2 * ev.nface, phi, a_prov)),
+        kv("Links", format!("H{} @ {:.0} c/c", ldia, link_s)),
         kv("Steel ratio", format!("{:.2} %", 100.0 * a_prov / ac)),
     ];
     let _ = ev.d;

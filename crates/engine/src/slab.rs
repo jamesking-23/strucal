@@ -171,7 +171,7 @@ pub fn run(v: &Value) -> ModResult {
                 3.0 * h,
                 s_max
             ),
-            &format!("Use T{} @ {:.0} mm c/c", phi, s),
+            &format!("Use H{} @ {:.0} mm c/c", phi, s),
             "Rounded down to a multiple of 25 mm.",
         );
         s
@@ -186,7 +186,7 @@ pub fn run(v: &Value) -> ModResult {
         "",
         "A_{s,prov} = 1000·π·φ^{2}/(4·s)",
         &format!("= 1000 × π × {}^{{2}} / (4 × {:.0})", phi, spacing),
-        &format!("A_{{s,prov}} = {:.0} mm^{{2}}/m  (T{} @ {:.0})", as_prov, phi, spacing),
+        &format!("A_{{s,prov}} = {:.0} mm^{{2}}/m  (H{} @ {:.0})", as_prov, phi, spacing),
         "",
     );
     let x = as_prov * fyd / (0.8 * b * fcd);
@@ -284,8 +284,8 @@ pub fn run(v: &Value) -> ModResult {
         "Secondary (distribution) reinforcement",
         "EN 1992-1-1 cl. 9.3.1.1(2)",
         "A_{s,sec} ≥ 0.20·A_{s,prov}",
-        &format!("= 0.20 × {:.0} = {:.0} mm^{{2}}/m;  T{} @ s ≤ {:.0} mm", as_prov, as_dist, dia2, s2d),
-        &format!("Use T{} @ {:.0} mm c/c (secondary)", dia2, s2d.min(3.5 * h).min(450.0)),
+        &format!("= 0.20 × {:.0} = {:.0} mm^{{2}}/m;  H{} @ s ≤ {:.0} mm", as_prov, as_dist, dia2, s2d),
+        &format!("Use H{} @ {:.0} mm c/c (secondary)", dia2, s2d.min(3.5 * h).min(450.0)),
         "Not part of the PASS/FAIL set; detail on drawings.",
     );
     let summary = vec![
@@ -293,8 +293,8 @@ pub fn run(v: &Value) -> ModResult {
         kv("Design load w Ed", format!("{:.2} kN/m", w)),
         kv("M Ed / V Ed", format!("{:.2} kNm / {:.2} kN", m_ed, v_ed)),
         kv("Required steel As,req", format!("{:.0} mm²/m", as_req)),
-        kv("Main reinforcement", format!("T{} @ {:.0}  ({:.0} mm²/m)", phi, spacing, as_prov)),
-        kv("Secondary", format!("T{} @ {:.0}", dia2, s2d.min(3.5 * h).min(450.0))),
+        kv("Main reinforcement", format!("H{} @ {:.0}  ({:.0} mm²/m)", phi, spacing, as_prov)),
+        kv("Secondary", format!("H{} @ {:.0}", dia2, s2d.min(3.5 * h).min(450.0))),
         kv("Span/depth", format!("{:.1} (limit {:.1})", actual, allow)),
     ];
     let mut res = finish(

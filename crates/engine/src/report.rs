@@ -33,6 +33,23 @@ fn esc(s: &str) -> String {
 
 fn drawing_svg(d: &Drawing) -> String {
     match d {
+        Drawing::TwoWay { lx, ly, h, case } => {
+            let sc = 200.0 / ly.max(*lx);
+            let (w, hh) = (ly * sc, lx * sc);
+            format!("<svg width='{}' height='{}' xmlns='http://www.w3.org/2000/svg'><rect x='20' y='10' width='{w}' height='{hh}' fill='#f4f5f7' stroke='#222' stroke-width='1.5'/><text x='{}' y='{}' font-size='10' text-anchor='middle'>plan {} × {} · h = {} · case {}</text></svg>", w + 40.0, hh + 34.0, 20.0 + w / 2.0, hh + 28.0, lx, ly, h, case)
+        }
+        Drawing::Prestressed { b, h, e, ap } => {
+            let sc = 160.0 / h.max(*b);
+            let (pw, ph) = (b * sc, h * sc);
+            let ty = 10.0 + ph / 2.0 + e * sc;
+            format!("<svg width='{}' height='{}' xmlns='http://www.w3.org/2000/svg'><rect x='20' y='10' width='{pw}' height='{ph}' fill='#f4f5f7' stroke='#222' stroke-width='1.5'/><circle cx='{}' cy='{ty}' r='5' fill='#111'/><text x='{}' y='{}' font-size='10' text-anchor='middle'>{} × {} · e = {} · Ap = {} mm²</text></svg>", pw + 40.0, ph + 34.0, 20.0 + pw / 2.0, 20.0 + pw / 2.0, ph + 28.0, b, h, e, ap)
+        }
+        Drawing::BasePlate { hp, bp, h, b, tw, tf, c } => {
+            let sc = 180.0 / hp.max(*bp);
+            let (pw, ph) = (hp * sc, bp * sc);
+            let (ox, oy) = (20.0 + (hp - h) / 2.0 * sc, 10.0 + (bp - b) / 2.0 * sc);
+            format!("<svg width='{}' height='{}' xmlns='http://www.w3.org/2000/svg'><rect x='20' y='10' width='{pw}' height='{ph}' fill='#f4f5f7' stroke='#222' stroke-width='1.5'/><rect x='{ox}' y='{oy}' width='{}' height='{}' fill='#333'/><rect x='{}' y='{oy}' width='{}' height='{}' fill='#333'/><rect x='{ox}' y='{}' width='{}' height='{}' fill='#333'/><text x='{}' y='{}' font-size='10' text-anchor='middle'>plate {} × {} · c = {:.0} mm</text></svg>", pw + 40.0, ph + 34.0, tf * sc, b * sc, ox + (h - tf) * sc, tf * sc, b * sc, oy + (b - tw) / 2.0 * sc, h * sc, tw * sc, 20.0 + pw / 2.0, ph + 28.0, hp, bp, c)
+        }
         Drawing::Plate { b, t, n_holes, d0 } => {
             let sc = 200.0 / b.max(1.0);
             let (ox, oy) = (20.0, 10.0);
@@ -133,7 +150,7 @@ fn drawing_svg(d: &Drawing) -> String {
                 x += spacing * sc;
             }
             s + &format!(
-                "<text x='{}' y='{}' font-size='10' text-anchor='middle'>h = {} / T{} @ {}</text></svg>",
+                "<text x='{}' y='{}' font-size='10' text-anchor='middle'>h = {} / H{} @ {}</text></svg>",
                 ox + w / 2.0,
                 oy + hh + 18.0,
                 h,
@@ -220,7 +237,7 @@ fn drawing_svg(d: &Drawing) -> String {
                 y += spacing * sc;
             }
             s + &format!(
-                "<text x='{}' y='{}' font-size='10' text-anchor='middle'>h = {} / T{} @ {}</text></svg>",
+                "<text x='{}' y='{}' font-size='10' text-anchor='middle'>h = {} / H{} @ {}</text></svg>",
                 ox + pw / 2.0,
                 oy + ph + 18.0,
                 h,

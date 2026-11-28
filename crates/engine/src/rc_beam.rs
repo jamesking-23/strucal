@@ -410,10 +410,10 @@ pub fn run(i: &BeamInput) -> BeamResult {
         "",
         "A_{s,prov} = n·π·φ^{2}/4",
         &format!("= {} × π × {}^{{2}}/4", n_bars, i.bar_dia),
-        &format!("A_{{s,prov}} = {:.0} mm^{{2}}  ({}T{})", as_prov, n_bars, i.bar_dia),
+        &format!("A_{{s,prov}} = {:.0} mm^{{2}}  ({}H{})", as_prov, n_bars, i.bar_dia),
         "",
     );
-    let bars = format!("{}T{}", n_bars, i.bar_dia);
+    let bars = format!("{}H{}", n_bars, i.bar_dia);
 
     let avail = i.b - 2.0 * (i.cover + i.link_dia);
     let gap = (avail - n_bars as f64 * i.bar_dia) / (n_bars as f64 - 1.0);
@@ -586,12 +586,12 @@ pub fn run(i: &BeamInput) -> BeamResult {
             "",
             "A_{sw} = 2 legs × π·φ_{link}^{2}/4;   (A_{sw}/s)_{prov} = A_{sw} / s",
             &format!("A_{{sw}} = 2 × π × {}^{{2}}/4 = {:.1} mm^{{2}};  = {:.1} / {}", i.link_dia, a_leg, a_leg, s),
-            &format!("(A_{{sw}}/s)_{{prov}} = {:.3} mm^{{2}}/mm  (T{} @ {})", a_leg / s, i.link_dia, s),
+            &format!("(A_{{sw}}/s)_{{prov}} = {:.3} mm^{{2}}/mm  (H{} @ {})", a_leg / s, i.link_dia, s),
             "",
         );
         link_s = s;
         asw_prov_s = a_leg / s;
-        links = format!("T{} 2-leg @ {} c/c", i.link_dia, s);
+        links = format!("H{} 2-leg @ {} c/c", i.link_dia, s);
     } else {
         let s_calc = a_leg / asw_use;
         let s_lim = ((s_calc.min(s_max)) / 25.0).floor() * 25.0;
@@ -605,7 +605,7 @@ pub fn run(i: &BeamInput) -> BeamResult {
                 i.link_dia, a_leg, a_leg, asw_use, s_calc, d, s_max
             ),
             &if s_lim >= 75.0 {
-                format!("Use T{} 2-leg links @ {:.0} mm c/c", i.link_dia, s_lim)
+                format!("Use H{} 2-leg links @ {:.0} mm c/c", i.link_dia, s_lim)
             } else {
                 "Spacing < 75 mm: increase link diameter".to_string()
             },
@@ -614,7 +614,7 @@ pub fn run(i: &BeamInput) -> BeamResult {
         if s_lim >= 75.0 {
             link_s = s_lim;
             asw_prov_s = a_leg / s_lim;
-            links = format!("T{} 2-leg @ {:.0} c/c", i.link_dia, s_lim);
+            links = format!("H{} 2-leg @ {:.0} c/c", i.link_dia, s_lim);
         } else {
             link_s = 0.0;
             asw_prov_s = 0.0;
@@ -782,7 +782,7 @@ pub fn run(i: &BeamInput) -> BeamResult {
     BeamResult {
         ok: true, errors: vec![], warnings, param_status: ps.status.clone(), d, z: z_used, mu, mu_lim,
         as_req, as_comp_req: as_comp, as_min, as_max, bar_count: n_bars, bar_dia: i.bar_dia, bars, as_prov,
-        top_steel: format!("2T{} nominal", if i.link_dia <= 10.0 { 12 } else { 16 }),
+        top_steel: format!("2H{} nominal", if i.link_dia <= 10.0 { 12 } else { 16 }),
         asw_s_req, link_spacing: link_s, links, checks, max_util, overall_pass: overall, observations,
         trace: t, trace_hash: hash, engine_version: crate::ENGINE_VERSION.into(),
         scope_notes: vec![

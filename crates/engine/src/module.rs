@@ -60,6 +60,9 @@ pub enum Drawing {
     Plate { b: f64, t: f64, n_holes: u32, d0: f64 },
     Punching { c1: f64, c2: f64, h: f64, d: f64, pos: u32 },
     Masonry { t: f64, h: f64, e: f64 },
+    TwoWay { lx: f64, ly: f64, h: f64, case: u32 },
+    Prestressed { b: f64, h: f64, e: f64, ap: f64 },
+    BasePlate { hp: f64, bp: f64, h: f64, b: f64, tw: f64, tf: f64, c: f64 },
 }
 
 #[derive(Serialize, Debug, Default)]
@@ -278,6 +281,28 @@ pub fn slab_member(
     gamma_c: f64,
     checks: &mut Vec<Check>,
 ) -> Result<(f64, f64, f64), String> {
+    slab_member_smax(t, sec, name, m_knm, v_kn, h_mm, cover, bar, fck, fcd, fyd, fyk, gamma_c, (3.0 * h_mm).min(400.0), checks)
+}
+
+/// As `slab_member`, with an explicit maximum bar spacing (e.g. 2h ≤ 250 mm in areas of maximum moment, cl. 9.3.1.1(3)).
+#[allow(clippy::too_many_arguments)]
+pub fn slab_member_smax(
+    t: &mut Trace,
+    sec: &str,
+    name: &str,
+    m_knm: f64,
+    v_kn: f64,
+    h_mm: f64,
+    cover: f64,
+    bar: f64,
+    fck: f64,
+    fcd: f64,
+    fyd: f64,
+    fyk: f64,
+    gamma_c: f64,
+    s_max: f64,
+    checks: &mut Vec<Check>,
+) -> Result<(f64, f64, f64), String> {
     let d = h_mm - cover - bar / 2.0;
     let b = 1000.0;
     let m_use = m_knm.max(0.0);
@@ -286,7 +311,6 @@ pub fn slab_member(
     let as_min = (0.26 * fctm / fyk * b * d).max(0.0013 * b * d);
     let as_des = as_req.max(as_min);
     let a1 = std::f64::consts::PI * bar * bar / 4.0;
-    let s_max = (3.0 * h_mm).min(400.0);
     let s = ((1000.0 * a1 / as_des).min(s_max) / 25.0).floor() * 25.0;
     if s < 50.0 {
         return Err(format!("{}: required bar spacing below 50 mm - increase bar size or thickness", name));
@@ -294,7 +318,7 @@ pub fn slab_member(
     let as_prov = 1000.0 * a1 / s;
     let xx = as_prov * fyd / (0.8 * b * fcd);
     let mrd = as_prov * fyd * (d - 0.4 * xx);
-    t.step(sec, &format!("Reinforcement ({})", name), "EN 1992-1-1 cl. 9.2.1.1, 9.3.1.1(3)", "A_{s,min} = max[0.26·(f_{ctm}/f_{yk})·b·d ; 0.0013·b·d];   s ≤ 1000·A_{bar}/A_{s,design};  s ≤ min(3h ; 400);   M_{Rd} = A_{s,prov}·f_{yd}·(d − 0.4x)", &format!("d = {:.1} mm;  A_s,min = {:.0};  A_s,req = {:.0};  A_bar = {:.1} mm^{{2}};  s = {:.0} mm;  A_s,prov = {:.0} mm^{{2}}/m;  x = {:.1} mm", d, as_min, as_req, a1, s, as_prov, xx), &format!("T{} @ {:.0} mm c/c;  M_{{Rd}} = {:.1} kNm/m", bar, s, mrd / 1e6), "");
+    t.step(sec, &format!("Reinforcement ({})", name), "EN 1992-1-1 cl. 9.2.1.1, 9.3.1.1(3)", "A_{s,min} = max[0.26·(f_{ctm}/f_{yk})·b·d ; 0.0013·b·d];   s ≤ 1000·A_{bar}/A_{s,design};  s ≤ s_{max} (min(3h ; 400) generally, min(2h ; 250) at maximum moment);   M_{Rd} = A_{s,prov}·f_{yd}·(d − 0.4x)", &format!("d = {:.1} mm;  A_s,min = {:.0};  A_s,req = {:.0};  A_bar = {:.1} mm^{{2}};  s = {:.0} mm;  A_s,prov = {:.0} mm^{{2}}/m;  x = {:.1} mm", d, as_min, as_req, a1, s, as_prov, xx), &format!("H{} @ {:.0} mm c/c;  M_{{Rd}} = {:.1} kNm/m", bar, s, mrd / 1e6), "");
     checks.push(chk(
         &format!("{}: flexure", name),
         "EN 1992-1-1 6.1",

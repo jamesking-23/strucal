@@ -16,7 +16,7 @@ pub fn def() -> ModDef {
         fields: vec![
             fld("n_ed", "Column load N Ed (ULS)", "kN", "Actions", 1200.0),
             fld("n_k", "Column load N k (SLS)", "kN", "Actions", 870.0),
-            fld("q_allow", "Allowable bearing pressure", "kPa", "Ground", 200.0),
+            fld("q_allow", "Allowable bearing pressure", "kPa", "Ground", 250.0),
             fld("cx", "Column width cx", "mm", "Column", 300.0),
             fld("cy", "Column depth cy", "mm", "Column", 300.0),
             fld("h", "Footing thickness h", "mm", "Footing", 500.0),
@@ -203,7 +203,7 @@ pub fn run(v: &Value) -> ModResult {
                 "A_bar = {:.1} mm^{{2}};  s ≤ 1000 × {:.1}/{:.0} = {:.0} mm;  s_max = {:.0} mm",
                 area1, area1, as_design, s_calc, s_max
             ),
-            &format!("Use T{} @ {:.0} mm c/c each way", phi, s),
+            &format!("Use H{} @ {:.0} mm c/c each way", phi, s),
             "Rounded down to a multiple of 25 mm.",
         );
         s
@@ -345,7 +345,7 @@ pub fn run(v: &Value) -> ModResult {
         kv("Service pressure", format!("{:.1} kPa (allow {:.0})", q_ser, q_allow)),
         kv("Net ULS pressure q u", format!("{:.1} kPa", q_u)),
         kv("Governing moment", format!("{:.1} kNm/m", m_ed)),
-        kv("Reinforcement (each way)", format!("T{} @ {:.0}  ({:.0} mm²/m)", phi, spacing, as_prov)),
+        kv("Reinforcement (each way)", format!("H{} @ {:.0}  ({:.0} mm²/m)", phi, spacing, as_prov)),
         kv("Footing self-weight", format!("{:.1} kN", g)),
     ];
     finish(t, checks, &ps.status, summary, vec![], vec![("INFO", "Sliding, overturning and settlement are not applicable to concentric vertical load and are not assessed. Allowable bearing pressure must come from a geotechnical report.".to_string())], vec![

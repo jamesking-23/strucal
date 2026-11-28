@@ -334,7 +334,7 @@ pub fn run(v: &Value) -> ModResult {
         let as_prov = 1000.0 * a1 / s;
         let xx = as_prov * fyd / (0.8 * b * fcd);
         let mrd = as_prov * fyd * (d - 0.4 * xx);
-        t.step(sec, &format!("Reinforcement ({})", member), "EN 1992-1-1 cl. 9.2.1.1, 9.3.1.1(3)", "A_{s,min} = max[0.26·(f_{ctm}/f_{yk})·b·d ; 0.0013·b·d];   s ≤ 1000·A_{bar}/A_{s,design};  s ≤ min(3h ; 400);   M_{Rd} = A_{s,prov}·f_{yd}·(d − 0.4x)", &format!("d = {:.1} mm;  A_s,min = {:.0};  A_s,req = {:.0};  A_bar = {:.1} mm^{{2}};  s = {:.0} mm;  A_s,prov = {:.0} mm^{{2}}/m;  x = {:.1} mm", d, as_min, as_req, a1, s, as_prov, xx), &format!("T{} @ {:.0} mm c/c;  M_{{Rd}} = {:.1} kNm/m", bar, s, mrd / 1e6), "");
+        t.step(sec, &format!("Reinforcement ({})", member), "EN 1992-1-1 cl. 9.2.1.1, 9.3.1.1(3)", "A_{s,min} = max[0.26·(f_{ctm}/f_{yk})·b·d ; 0.0013·b·d];   s ≤ 1000·A_{bar}/A_{s,design};  s ≤ min(3h ; 400);   M_{Rd} = A_{s,prov}·f_{yd}·(d − 0.4x)", &format!("d = {:.1} mm;  A_s,min = {:.0};  A_s,req = {:.0};  A_bar = {:.1} mm^{{2}};  s = {:.0} mm;  A_s,prov = {:.0} mm^{{2}}/m;  x = {:.1} mm", d, as_min, as_req, a1, s, as_prov, xx), &format!("H{} @ {:.0} mm c/c;  M_{{Rd}} = {:.1} kNm/m", bar, s, mrd / 1e6), "");
         checks.push(chk(
             &format!("{}: flexure", member),
             "EN 1992-1-1 6.1",
@@ -419,9 +419,9 @@ pub fn run(v: &Value) -> ModResult {
         kv("K a (characteristic)", format!("{:.4}", ka_k)),
         kv("Max base pressure", format!("{:.1} kPa (allow {:.0})", prk.1, q_allow)),
         kv("Eccentricity e", format!("{:.3} m (B/6 = {:.3})", e_ecc, bw / 6.0)),
-        kv("Stem reinforcement", format!("T{} @ {:.0} ({:.0} mm²/m)", phs, s_stem, as_stem)),
-        kv("Toe reinforcement (bottom)", format!("T{} @ {:.0} ({:.0} mm²/m)", phb, s_toe, as_toe)),
-        kv("Heel reinforcement (top)", format!("T{} @ {:.0} ({:.0} mm²/m)", phb, s_heel, as_heel)),
+        kv("Stem reinforcement", format!("H{} @ {:.0} ({:.0} mm²/m)", phs, s_stem, as_stem)),
+        kv("Toe reinforcement (bottom)", format!("H{} @ {:.0} ({:.0} mm²/m)", phb, s_toe, as_toe)),
+        kv("Heel reinforcement (top)", format!("H{} @ {:.0} ({:.0} mm²/m)", phb, s_heel, as_heel)),
         kv("Drainage", if hw <= 0.0 { "Assumed fully drained".to_string() } else { format!("Water to {:.2} m", hw) }),
     ];
     finish(t, checks, &ps.status, summary, vec![], obs, vec![

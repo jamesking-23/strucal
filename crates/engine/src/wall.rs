@@ -226,7 +226,7 @@ pub fn run(v: &Value) -> ModResult {
         "",
         "A_{s,face} = 1000·π·φ^{2}/(4·s);   A_{s,tot} = 2·A_{s,face}",
         &format!("= 1000 × π × {}^{{2}}/(4 × {:.0}) = {:.0} mm^{{2}}/m per face", phi, spacing, a_each),
-        &format!("A_{{s,tot}} = {:.0} mm^{{2}}/m  (T{} @ {:.0} each face)", a_tot, phi, spacing),
+        &format!("A_{{s,tot}} = {:.0} mm^{{2}}/m  (H{} @ {:.0} each face)", a_tot, phi, spacing),
         "Equal reinforcement in both faces.",
     );
     let nrd0 = n_rd0(&s) / 1e3;
@@ -342,7 +342,7 @@ pub fn run(v: &Value) -> ModResult {
             "= max(0.25 × {:.0} ; 0.001 × {:.0}) = {:.0} mm^{{2}}/m;  two faces: 2 × π × {}^{{2}}/4 = {:.1} mm^{{2}} per bar pair",
             a_tot, ac, a_h_min, hdia, a_h_bar
         ),
-        &format!("Use T{} @ {:.0} mm c/c, each face", hdia, sh),
+        &format!("Use H{} @ {:.0} mm c/c, each face", hdia, sh),
         "Not part of the PASS/FAIL set; detail on drawings.",
     );
     let mut obs: Vec<(&str, String)> = vec![(
@@ -370,8 +370,8 @@ pub fn run(v: &Value) -> ModResult {
         kv("Design moment M Ed", format!("{:.2} kNm/m{}", m_tot, if slender { format!("  (M2 = {:.2})", m2) } else { String::new() })),
         kv("Moment resistance M Rd", m_rd.map(|(m, _)| format!("{:.2} kNm/m", m)).unwrap_or("n/a".into())),
         kv("Axial capacity N Rd,0", format!("{:.0} kN/m", nrd0)),
-        kv("Vertical steel", format!("T{} @ {:.0} each face  ({:.0} mm²/m)", phi, spacing, a_tot)),
-        kv("Horizontal steel", format!("T{} @ {:.0} each face", hdia, sh)),
+        kv("Vertical steel", format!("H{} @ {:.0} each face  ({:.0} mm²/m)", phi, spacing, a_tot)),
+        kv("Horizontal steel", format!("H{} @ {:.0} each face", hdia, sh)),
         kv("Steel ratio", format!("{:.2} %", 100.0 * a_tot / ac)),
     ];
     let mut res =     finish(t, checks, &ps.status, summary, vec![], obs, vec![

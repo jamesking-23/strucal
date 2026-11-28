@@ -245,8 +245,8 @@ pub fn run(v: &Value) -> ModResult {
         kv("Service / ULS pressure", format!("{:.1} / {:.1} kPa", q_ser, q_u)),
         kv("Max sagging moment (bottom)", format!("{:.0} kNm on strip ({:.1} kNm/m)", m_sag, m_bot)),
         kv("Max hogging moment (top)", format!("{:.0} kNm on strip ({:.1} kNm/m)", m_hog, m_top)),
-        kv("Bottom steel", format!("T{} @ {:.0} ({:.0} mm²/m)", phi, s_b, as_b)),
-        kv("Top steel", format!("T{} @ {:.0} ({:.0} mm²/m)", phi, s_t, as_t)),
+        kv("Bottom steel", format!("H{} @ {:.0} ({:.0} mm²/m)", phi, s_b, as_b)),
+        kv("Top steel", format!("H{} @ {:.0} ({:.0} mm²/m)", phi, s_t, as_t)),
         kv("Design shear", format!("{:.1} kN/m", v_m)),
     ];
     finish(t, checks, &ps.status, summary, vec![], obs, vec![

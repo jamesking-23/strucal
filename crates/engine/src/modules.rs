@@ -46,10 +46,7 @@ pub struct Upcoming {
     pub note: &'static str,
 }
 pub fn upcoming() -> Vec<Upcoming> {
-    vec![
-        Upcoming { name: "Two-way slab", note: "Needs a verified method source" },
-        Upcoming { name: "Prestressed concrete", note: "Out of scope for this release" },
-    ]
+    vec![]
 }
 
 pub fn defs() -> Vec<ModDef> {
@@ -60,6 +57,7 @@ pub fn defs() -> Vec<ModDef> {
         crate::steel_column::def(),
         crate::steel_beamcol::def(),
         crate::steel_tension::def(),
+        crate::base_plate::def(),
         crate::timber_beam::def(),
         crate::timber_col::def(),
         crate::timber_tension::def(),
@@ -71,9 +69,13 @@ pub fn defs() -> Vec<ModDef> {
         crate::column::def(),
         crate::wall::def(),
         crate::slab::def(),
+        crate::twoway_slab::def(),
         crate::punching::def(),
+        crate::torsion::def(),
+        crate::prestressed::def(),
         crate::stairs::def(),
         crate::pad::def(),
+        crate::pad_eccentric::def(),
         crate::strip::def(),
     ]
 }
@@ -175,6 +177,11 @@ fn dispatch(id: &str, v: &Value) -> ModResult {
         "timbertension" => crate::timber_tension::run(v),
         "masonry" => crate::masonry::run(v),
         "punching" => crate::punching::run(v),
+        "twoway" => crate::twoway_slab::run(v),
+        "prestressed" => crate::prestressed::run(v),
+        "torsion" => crate::torsion::run(v),
+        "baseplate" => crate::base_plate::run(v),
+        "padecc" => crate::pad_eccentric::run(v),
         _ => fail(vec![format!("Module '{}' is not available yet", id)]),
     }
 }

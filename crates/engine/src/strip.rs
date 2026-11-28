@@ -182,7 +182,7 @@ pub fn run(v: &Value) -> ModResult {
                 "A_bar = {:.1} mm^{{2}};  s ≤ 1000 × {:.1}/{:.0} = {:.0} mm;  s_max = {:.0} mm",
                 area1, area1, as_design, s_calc, s_max
             ),
-            &format!("Use T{} @ {:.0} mm c/c", phi, s),
+            &format!("Use H{} @ {:.0} mm c/c", phi, s),
             "Rounded down to a multiple of 25 mm.",
         );
         s
@@ -272,7 +272,7 @@ pub fn run(v: &Value) -> ModResult {
         "EN 1992-1-1 cl. 9.3.1.1(2)",
         "A_{s,long} ≥ 0.20·A_{s,prov}",
         &format!("= 0.20 × {:.0} = {:.0} mm^{{2}}/m", as_prov, as_dist),
-        &format!("Use T{} @ {:.0} mm c/c", dia2, s2d),
+        &format!("Use H{} @ {:.0} mm c/c", dia2, s2d),
         "Not part of the PASS/FAIL set; detail on drawings.",
     );
     let summary = vec![
@@ -281,8 +281,8 @@ pub fn run(v: &Value) -> ModResult {
         kv("Service pressure", format!("{:.1} kPa (allow {:.0})", q_ser, q_allow)),
         kv("Net ULS pressure q u", format!("{:.1} kPa", q_u)),
         kv("Design moment M Ed", format!("{:.2} kNm/m", m_ed)),
-        kv("Transverse steel", format!("T{} @ {:.0}  ({:.0} mm²/m)", phi, spacing, as_prov)),
-        kv("Longitudinal steel", format!("T{} @ {:.0}", dia2, s2d)),
+        kv("Transverse steel", format!("H{} @ {:.0}  ({:.0} mm²/m)", phi, spacing, as_prov)),
+        kv("Longitudinal steel", format!("H{} @ {:.0}", dia2, s2d)),
     ];
     finish(t, checks, &ps.status, summary, vec![], vec![("INFO", "Allowable bearing pressure must come from a geotechnical report. Sliding, overturning and settlement are not assessed.".to_string())], vec![
         "Implemented: bearing (allowable pressure), transverse flexure, minimum steel, bar spacing, one-way shear, distribution steel.".into(),

@@ -784,4 +784,70 @@ mod timber_tests {
         v.as_object_mut().unwrap().remove("span");
         assert!(run("beam", &v).checks.iter().all(|c| c.name != "Deflection (span/depth)"));
     }
+
+    #[test]
+    fn twoway_coefficients_and_design() {
+        // Case 1, ly/lx = 1.2: βsx+ = 0.032 (BS 8110-1 Table 3.14); n = 1.35(1.5 + 25×0.2) + 1.5×3 = 13.275 kN/m²
+        let r = run("twoway", &defaults("twoway"));
+        assert!(r.ok, "{:?}", r.errors);
+        let m = r.summary.iter().find(|k| k.label.starts_with("m sx+")).unwrap();
+        assert!(m.value.starts_with(&format!("{:.2}", 0.032 * 13.275 * 25.0)), "{}", m.value);
+        assert!(r.overall_pass, "{:?}", r.checks);
+        // simply supported panel uses Eq 15 coefficients
+        let mut v = defaults("twoway");
+        v["case"] = json!(0);
+        let rs = run("twoway", &v);
+        assert!(rs.ok, "{:?}", rs.errors);
+        let r4: f64 = 1.2f64.powi(4);
+        let ax = r4 / (8.0 * (1.0 + r4));
+        let m = rs.summary.iter().find(|k| k.label.starts_with("m sx+")).unwrap();
+        assert!(m.value.starts_with(&format!("{:.2}", ax * 13.275 * 25.0)), "{}", m.value);
+        let mut bad = defaults("twoway");
+        bad["ly"] = json!(4000);
+        assert!(!run("twoway", &bad).ok, "ly < lx must be rejected");
+    }
+    #[test]
+    fn prestressed_transfer_stresses() {
+        // P = 1300×1500 = 1950 kN; A = 320000; Z = 42.667e6; Msw = 25×0.4×0.8×12²/8 = 144 kNm
+        let r = run("prestressed", &defaults("prestressed"));
+        assert!(r.ok, "{:?}", r.errors);
+        let p = 1300.0 * 1500.0;
+        let (a, z) = (400.0 * 800.0, 400.0 * 800.0 * 800.0 / 6.0);
+        let msw = 25.0 * 0.4 * 0.8 * 144.0 / 8.0 * 1e6;
+        let bot = p / a + p * 250.0 / z - msw / z;
+        assert!((util(&r, "Transfer: compression (soffit)") - bot / (0.6 * 28.0)).abs() < 1e-3);
+        assert!(r.overall_pass, "{:?}", r.checks);
+        let mut v = defaults("prestressed");
+        v["sigma_pm0"] = json!(1500);
+        assert!(!run("prestressed", &v).overall_pass, "σpm0 above 0.75fpk must fail");
+    }
+    #[test]
+    fn torsion_interaction() {
+        let r = run("torsion", &defaults("torsion"));
+        assert!(r.ok && r.overall_pass, "{:?} {:?}", r.errors, r.checks);
+        let mut v = defaults("torsion");
+        v["t_ed"] = json!(200);
+        assert!(!run("torsion", &v).overall_pass);
+    }
+    #[test]
+    fn base_plate_and_eccentric_pad() {
+        let r = run("baseplate", &defaults("baseplate"));
+        assert!(r.ok && r.overall_pass, "{:?} {:?}", r.errors, r.checks);
+        let r = run("padecc", &defaults("padecc"));
+        assert!(r.ok && r.overall_pass, "{:?} {:?}", r.errors, r.checks);
+        // N = 600 + 300 + 25×2.4×2.0×0.6 = 972 kN; M = 40 + 80 + 40×0.6 = 144 kNm; e = 0.148 ≤ B/6 → qmax = N/(BL)(1 + 6e/B)
+        let n = 900.0 + 25.0 * 2.4 * 2.0 * 0.6;
+        let e = 144.0 / n;
+        let qmax = n / (2.4 * 2.0) * (1.0 + 6.0 * e / 2.4);
+        assert!((util(&r, "Bearing pressure q max (SLS)") - qmax / 300.0).abs() < 1e-3);
+        let mut v = defaults("padecc");
+        v["mq"] = json!(900);
+        assert!(!run("padecc", &v).overall_pass, "large moment must fail the eccentricity limit");
+    }
+    #[test]
+    fn h_bar_notation() {
+        let r = run("beam", &defaults("beam"));
+        assert!(r.summary.iter().any(|k| k.value.contains("H20")), "{:?}", r.summary);
+        assert!(!r.summary.iter().any(|k| k.value.contains("T20")));
+    }
 }

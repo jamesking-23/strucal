@@ -204,7 +204,7 @@ fn draw(pen: &Pen, d: &Drawing) {
                 pen.note(
                     ox + w + 8.0,
                     rows[rows.len() - 1],
-                    &format!("{n}φ{}{}", fmt(*bar_dia), if is_beam { "" } else { "/face" }),
+                    &format!("{n}H{}{}", fmt(*bar_dia), if is_beam { "" } else { "/face" }),
                     Align2::LEFT_CENTER,
                 );
             }
@@ -225,7 +225,7 @@ fn draw(pen: &Pen, d: &Drawing) {
             pen.dim_v(oy, oy + hh, ox, -22.0, &format!("h = {}", fmt(*h)));
             pen.dim_h(ox, ox + w, oy + hh, 22.0, "1000 (design strip)");
             if pen.dims {
-                pen.note(ox + w / 2.0, oy - 8.0, &format!("φ{} @ {} bottom", fmt(*bar_dia), fmt(*spacing)), Align2::CENTER_BOTTOM);
+                pen.note(ox + w / 2.0, oy - 8.0, &format!("H{} @ {} B1", fmt(*bar_dia), fmt(*spacing)), Align2::CENTER_BOTTOM);
             }
         }
         Drawing::Pad { bx, by, cx, cy, h } => {
@@ -369,7 +369,7 @@ fn draw(pen: &Pen, d: &Drawing) {
             pen.dim_h(ox, ox + w, oy + hh, 22.0, &format!("h = {}", fmt(*h)));
             pen.dim_v(oy, oy + hh, ox, -22.0, "1000 (per m)");
             if pen.dims {
-                pen.note(ox + w + 8.0, oy + 20.0, &format!("φ{} @ {} EF", fmt(*bar_dia), fmt(*spacing)), Align2::LEFT_CENTER);
+                pen.note(ox + w + 8.0, oy + 20.0, &format!("H{} @ {} EF", fmt(*bar_dia), fmt(*spacing)), Align2::LEFT_CENTER);
             }
         }
         Drawing::Strip { width, t, h } => {

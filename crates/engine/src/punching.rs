@@ -110,7 +110,7 @@ pub fn run(v: &Value) -> ModResult {
         "4. Basic control perimeter (u1)",
         "5. Punching reinforcement",
     );
-    t.step(s1, "Connection, load and material", "", "", &format!("V_{{Ed}} = {} kN;  {} column {} × {} mm;  h = {} mm;  cover = {} mm;  top bars T{} @ {} (y), T{} @ {} (z);  A_sw = {} mm^{{2}} per perimeter at s_r = {} mm;  f_ck = {} MPa;  f_yk = {} MPa", v_ed, pos_name, c1, c2, h, cover, bar_y, s_y, bar_z, s_z, asw, sr, fck, fyk), "", "Slab of uniform depth; column not near an opening; loaded-area dimensions are the column dimensions.");
+    t.step(s1, "Connection, load and material", "", "", &format!("V_{{Ed}} = {} kN;  {} column {} × {} mm;  h = {} mm;  cover = {} mm;  top bars H{} @ {} (y), H{} @ {} (z);  A_sw = {} mm^{{2}} per perimeter at s_r = {} mm;  f_ck = {} MPa;  f_yk = {} MPa", v_ed, pos_name, c1, c2, h, cover, bar_y, s_y, bar_z, s_z, asw, sr, fck, fyk), "", "Slab of uniform depth; column not near an opening; loaded-area dimensions are the column dimensions.");
     t.step(
         s1,
         "Partial factors and load eccentricity factor",

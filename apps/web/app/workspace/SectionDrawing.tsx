@@ -77,7 +77,7 @@ function Body({ d, dims }: { d: Drawing; dims: boolean }) {
           {d.kind === "Beam" && [0, 1].map((i) => <circle key={i} cx={ox + ed + (W - 2 * ed) * i} cy={oy + ed} r={Math.max(2.2, 6 * sc)} className="m-bar-2" />)}
           <Dim show={dims} a={[ox, oy + H]} b={[ox + W, oy + H]} side="below" label={`b = ${fmt(d.b)}`} />
           <Dim show={dims} a={[ox, oy]} b={[ox, oy + H]} side="left" label={`h = ${fmt(d.h)}`} />
-          {dims && <Note x={ox + W + 8} y={rows[rows.length - 1] + 4} anchor="start">{d.kind === "Beam" ? `${n}φ${fmt(d.bar_dia)}` : `${n}φ${fmt(d.bar_dia)}/face`}</Note>}
+          {dims && <Note x={ox + W + 8} y={rows[rows.length - 1] + 4} anchor="start">{d.kind === "Beam" ? `${n}H${fmt(d.bar_dia)}` : `${n}H${fmt(d.bar_dia)}/face`}</Note>}
         </Svg>
       );
     }
@@ -90,7 +90,7 @@ function Body({ d, dims }: { d: Drawing; dims: boolean }) {
           {bars.map((x, i) => <circle key={i} cx={ox + x * sc} cy={oy + H - (d.cover + d.bar_dia / 2) * sc} r={Math.max(2.2, (d.bar_dia * sc) / 2)} className="m-bar" />)}
           <Dim show={dims} a={[ox, oy]} b={[ox, oy + H]} side="left" label={`h = ${fmt(d.h)}`} />
           <Dim show={dims} a={[ox, oy + H]} b={[ox + W, oy + H]} side="below" label="1000 (design strip)" />
-          {dims && <Note x={ox + W / 2} y={oy - 8}>φ{fmt(d.bar_dia)} @ {fmt(d.spacing)} bottom</Note>}
+          {dims && <Note x={ox + W / 2} y={oy - 8}>H{fmt(d.bar_dia)} @ {fmt(d.spacing)} B1</Note>}
         </Svg>
       );
     }
@@ -199,7 +199,7 @@ function Body({ d, dims }: { d: Drawing; dims: boolean }) {
           {ys.map((y, i) => [ox + inset, ox + W - inset].map((x, k) => <circle key={`${i}-${k}`} cx={x} cy={oy + y * sc} r={Math.max(2.2, (d.bar_dia * sc) / 2)} className="m-bar" />))}
           <Dim show={dims} a={[ox, oy + H]} b={[ox + W, oy + H]} side="below" label={`h = ${fmt(d.h)}`} />
           <Dim show={dims} a={[ox, oy]} b={[ox, oy + H]} side="left" label="1000 (per m)" />
-          {dims && <Note x={ox + W + 8} y={oy + 20} anchor="start">φ{fmt(d.bar_dia)} @ {fmt(d.spacing)} EF</Note>}
+          {dims && <Note x={ox + W + 8} y={oy + 20} anchor="start">H{fmt(d.bar_dia)} @ {fmt(d.spacing)} EF</Note>}
         </Svg>
       );
     }
