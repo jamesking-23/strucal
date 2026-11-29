@@ -340,12 +340,20 @@ fn paint_icon(pt: &egui::Painter, c: egui::Pos2, page: Page, col: Color32) {
             pt.line_segment([c + egui::vec2(5.0, 2.5), c + egui::vec2(7.0, 8.0)], s);
         }
         Page::Settings => {
-            pt.circle_stroke(c, 3.0, s);
-            for k in 0..8 {
-                let a = k as f32 * std::f32::consts::FRAC_PI_4;
-                let (sn, cs) = a.sin_cos();
-                pt.line_segment([c + egui::vec2(cs * 5.5, sn * 5.5), c + egui::vec2(cs * 8.0, sn * 8.0)], s);
+            // cog: 8 trapezoidal teeth around a toothed ring, with a centre bore
+            let (teeth, r_out, r_in) = (8, 8.2_f32, 6.0_f32);
+            let step = std::f32::consts::TAU / teeth as f32;
+            let mut pts = Vec::with_capacity(teeth * 4);
+            for k in 0..teeth {
+                let a = k as f32 * step;
+                // tooth flanks: wider at the root than at the tip
+                for (da, r) in [(-0.30_f32, r_in), (-0.17, r_out), (0.17, r_out), (0.30, r_in)] {
+                    let (sn, cs) = (a + da * step * 1.6).sin_cos();
+                    pts.push(c + egui::vec2(cs * r, sn * r));
+                }
             }
+            pt.add(egui::Shape::closed_line(pts, s));
+            pt.circle_stroke(c, 2.6, s);
         }
     }
 }
